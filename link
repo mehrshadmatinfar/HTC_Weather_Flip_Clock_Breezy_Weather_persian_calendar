@@ -1,0 +1,4 @@
+set -e
+python3 layout.py
+./aapt2 compile --dir patch/res -o res.zip
+./aapt2 link -I android.jar --manifest patch/AndroidManifest.xml -o layouts.apk res.zip
