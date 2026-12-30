@@ -1,0 +1,4 @@
+-keep class com.htc.** { *; }
+-dontobfuscate
+-dontwarn org.jetbrains.annotations.**
+-dontwarn org.intellij.lang.annotations.**

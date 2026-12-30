@@ -1,0 +1,89 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@id/temp_info_block"
+    android:layout_width="match_parent" android:layout_height="@dimen/weatherclock_base_height"
+    android:layout_alignRight="@id/background_panel" android:layout_alignBottom="@id/background_panel"
+    android:orientation="horizontal" android:layoutDirection="ltr" android:baselineAligned="false">
+    <LinearLayout android:id="@id/info_block" android:layout_width="0dp" android:layout_weight="60"
+        android:layout_height="match_parent" android:orientation="vertical" android:paddingLeft="8dp"
+        android:paddingTop="3dp" android:paddingBottom="2dp" android:gravity="left" android:layoutDirection="ltr">
+        <TextView android:id="@id/week_date" android:layout_width="match_parent" android:layout_height="0dp"
+            android:layout_weight="28" android:gravity="left|center_vertical" android:includeFontPadding="false"
+            android:ellipsize="end" android:maxLines="1" android:textColor="#ffffffff" android:textSize="11dp"
+            android:maxWidth="116dp" />
+        <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="36">
+            <TextView android:id="@id/city_name" android:layout_width="match_parent"
+                android:layout_height="match_parent" android:gravity="left|bottom"
+                android:includeFontPadding="false" android:ellipsize="end" android:maxLines="1"
+                android:textColor="#ffffffff" android:textSize="15dp" android:maxWidth="152dp"
+                android:fontFamily="sans-serif" android:textStyle="normal" />
+            <FrameLayout android:id="@id/city_name_t" android:layout_width="match_parent"
+                android:layout_height="match_parent" />
+        </FrameLayout>
+        <TextView android:id="@id/condition_text" android:layout_width="match_parent" android:layout_height="0dp"
+            android:layout_weight="36" android:gravity="left|top" android:includeFontPadding="false"
+            android:ellipsize="end" android:maxLines="1" android:textColor="#ffffffff" android:textSize="15dp"
+            android:fontFamily="sans-serif" android:textStyle="normal" />
+        <LinearLayout android:id="@id/calendar_block" android:orientation="vertical" android:visibility="gone"
+            android:layout_width="match_parent" android:layout_height="wrap_content">
+            <ImageView android:id="@id/calendar_icon" android:layout_width="0dp" android:layout_height="0dp" />
+            <TextView android:id="@id/calendar_title" android:layout_width="match_parent"
+                android:layout_height="14dp" android:textColor="#ffffffff" android:textSize="10dp"
+                android:maxLines="1" android:ellipsize="end" />
+            <TextView android:id="@id/calendar_when" android:layout_width="match_parent"
+                android:layout_height="14dp" android:textColor="#ffffffff" android:textSize="10dp"
+                android:maxLines="1" android:ellipsize="end" />
+        </LinearLayout>
+    </LinearLayout>
+    <LinearLayout android:id="@id/temp_block" android:layout_width="0dp" android:layout_weight="40"
+        android:layout_height="match_parent" android:orientation="vertical" android:paddingRight="8dp"
+        android:paddingTop="3dp" android:paddingBottom="2dp" android:gravity="right"
+        android:layoutDirection="ltr">
+        <TextView android:id="@id/week_date_right" android:layout_width="match_parent" android:layout_height="0dp"
+            android:layout_weight="27" android:gravity="right|center_vertical" android:includeFontPadding="false"
+            android:ellipsize="end" android:maxLines="1" android:textColor="#ffffffff" android:textSize="11dp"
+            android:visibility="gone" />
+        <LinearLayout android:layout_width="wrap_content" android:layout_height="0dp" android:layout_weight="45"
+            android:orientation="horizontal" android:gravity="right|center_vertical">
+            <FrameLayout android:layout_width="wrap_content" android:layout_height="match_parent">
+                <TextView android:id="@id/temperature" android:layout_width="wrap_content"
+                    android:layout_height="match_parent" android:gravity="right|center_vertical"
+                    android:includeFontPadding="false" android:ellipsize="end" android:maxLines="1"
+                    android:textColor="#ffffffff" android:textSize="20dp" />
+                <ViewFlipper android:id="@id/action_menu_presenter" android:visibility="gone"
+                    android:layout_width="match_parent" android:layout_height="match_parent"
+                    android:inAnimation="@anim/abc_slide_out_top">
+                    <TextView android:id="@id/split_action_bar" android:layout_width="match_parent"
+                        android:layout_height="match_parent" android:gravity="right|center_vertical"
+                        android:includeFontPadding="false" android:ellipsize="end" android:maxLines="1"
+                        android:textColor="#ffffffff" android:textSize="20dp" />
+                </ViewFlipper>
+            </FrameLayout>
+            <TextView android:id="@id/temperature_degree" android:layout_width="wrap_content"
+                android:layout_height="match_parent" android:gravity="right|center_vertical"
+                android:includeFontPadding="false" android:ellipsize="end" android:maxLines="1"
+                android:textColor="#ffffffff" android:textSize="13dp" />
+        </LinearLayout>
+        <LinearLayout android:id="@id/high_low_temp" android:orientation="horizontal" android:gravity="right"
+            android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="28">
+            <TextView android:id="@id/high_temperature" android:layout_width="match_parent"
+                android:layout_height="match_parent" android:gravity="right|bottom"
+                android:includeFontPadding="false" android:ellipsize="end" android:maxLines="1"
+                android:textColor="#ffffffff" android:textSize="11dp" />
+            <TextView android:id="@id/high_temperature_degree" android:layout_width="wrap_content"
+                android:layout_height="match_parent" android:gravity="right|center_vertical"
+                android:includeFontPadding="false" android:ellipsize="end" android:maxLines="1"
+                android:textColor="#ffffffff" android:textSize="10dp" android:visibility="gone" />
+            <TextView android:id="@id/temperature_seperator" android:layout_width="wrap_content"
+                android:layout_height="match_parent" android:gravity="right|center_vertical"
+                android:includeFontPadding="false" android:ellipsize="end" android:maxLines="1"
+                android:textColor="#ffffffff" android:textSize="10dp" android:visibility="gone" />
+            <TextView android:id="@id/low_temperature" android:layout_width="wrap_content"
+                android:layout_height="match_parent" android:gravity="right|center_vertical"
+                android:includeFontPadding="false" android:ellipsize="end" android:maxLines="1"
+                android:textColor="#ffffffff" android:textSize="10dp" android:visibility="gone" />
+            <TextView android:id="@id/low_temperature_degree" android:layout_width="wrap_content"
+                android:layout_height="match_parent" android:gravity="right|center_vertical"
+                android:includeFontPadding="false" android:ellipsize="end" android:maxLines="1"
+                android:textColor="#ffffffff" android:textSize="10dp" android:visibility="gone" />
+        </LinearLayout>
+    </LinearLayout>
+</LinearLayout>

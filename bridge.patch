@@ -1,0 +1,24 @@
+--- BreezyWeather.java
++++ BreezyWeather.java
+@@ -206,6 +206,7 @@
+     public static void setupHint(Context ctx, android.widget.RemoteViews rv) {
+         try {
+             WidgetLook.apply(ctx, rv);
++            WeatherBarStyle.apply(ctx, rv);
+             State s = quickState(ctx);
+             if (s == State.READY) {
+                 WeatherChange.apply(ctx, rv);
+--- OpenMeteoBridge.java
++++ OpenMeteoBridge.java
+@@ -346,6 +346,11 @@
+     private static void refreshWidgets(Context ctx) {
+         sendAppBroadcast(ctx, new Intent(WIDGET_TRIGGER));
+         try {
++            OneWidget.refresh(ctx);
++        } catch (RuntimeException e) {
++            Log.w(TAG, "HTC One refresh failed", e);
++        }
++        try {
+             FlipClockTicker.tickWidgets(ctx, true);
+         } catch (Throwable t) {
+             Log.w(TAG, "widget refresh failed", t);

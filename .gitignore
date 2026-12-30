@@ -4,3 +4,9 @@ build/
 *.keystore
 *.idsig
 __pycache__/
+*.p12
+*.pem
+*.key
+local.properties
+.env
+*.zip

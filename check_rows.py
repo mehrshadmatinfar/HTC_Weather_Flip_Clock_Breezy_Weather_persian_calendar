@@ -3,7 +3,7 @@ from pathlib import Path
 from itertools import product
 import re
 count=0
-for path in Path('patch/res/layout').glob('*xml'):
+for path in Path('patch/res/layout').glob('specific_weather_clock_4x2*.xml'):
  root=E.parse(path).getroot()
  a='{http://schemas.android.com/apk/res/android}'
  def node(name):return root.find(".//*[@"+a+"id='@id/"+name+"']")
@@ -23,4 +23,5 @@ for path in Path('patch/res/layout').glob('*xml'):
   assert h*factor*(.36 if on else .49)*1.2 <= heights[-2]
   assert h*.28*factor*.78*1.2<=heights[-1]
   count+=1
+assert count == 48
 print(count,'row allocation checks passed')

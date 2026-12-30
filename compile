@@ -1,4 +1,11 @@
-set -e
-java -jar ecj.jar -1.8 -proc:none -nowarn -cp android.jar -d stubs $(find src/breezybridge/stubs -name '*.java')
-java -jar ecj.jar -1.8 -proc:none -nowarn -cp android.jar:stubs -d classes $(find src/breezybridge/src -name '*.java')
-java -cp r8.jar com.android.tools.r8.D8 --lib android.jar --classpath stubs --min-api 24 --output dex $(find classes -name '*.class')
+#!/usr/bin/env bash
+set -euo pipefail
+stdlib=kotlinc/lib/kotlin-stdlib.jar
+ecj() { java -jar ecj.jar -1.8 -proc:none -nowarn "$@"; }
+ecj -cp android.jar -d stubs $(find src/bridge/stubs generated -name '*.java')
+# kotlinc reads the Java declarations. ECJ then links the bridge against Kotlin.
+kotlinc/bin/kotlinc -jvm-target 1.8 -cp android.jar:stubs -d classes ../src src/bridge/src
+ecj -cp "android.jar:stubs:classes:$stdlib" -d classes $(find src/bridge/src -name '*.java')
+# Keep the external smali interface, drop unused Kotlin library classes.
+java -cp r8.jar com.android.tools.r8.R8 --release --lib android.jar --classpath stubs \
+    --min-api 24 --output dex --pg-conf ../keep.pro $(find classes -name '*.class') "$stdlib"
