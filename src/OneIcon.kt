@@ -72,22 +72,31 @@ internal object OneIcon {
                 canvas.scale(.61f, .61f)
                 pen.style = Paint.Style.FILL
             }
-            canvas.drawPath(Path().apply {
+            val outline = Path().apply {
                 moveTo(17f, 40f)
                 cubicTo(-3f, 40f, -3f, 12f, 16f, 12f)
                 cubicTo(22f, -7f, 51f, -5f, 54f, 16f)
                 cubicTo(73f, 13f, 75f, 40f, 57f, 40f)
                 close()
-            }, pen)
+            }
+            if (!foreground) {
+                // Occlude the sun or moon behind the moving cloud.
+                pen.style = Paint.Style.FILL
+                pen.color = 0xff49aa78.toInt()
+                canvas.drawPath(outline, pen)
+                pen.color = Color.WHITE
+                pen.style = Paint.Style.STROKE
+            }
+            canvas.drawPath(outline, pen)
             pen.style = Paint.Style.STROKE
             canvas.restore()
         }
         fun sun(partial: Boolean) {
             canvas.save()
-            canvas.translate(if (partial) 72f else 56f, if (partial) 43f else 56f)
-            if (partial) canvas.clipRect(-48f, -42f, 48f, 6f)
+            canvas.translate(if (partial) 68f else 56f, if (partial) 49f else 56f)
             val r = if (partial) 17f else 25f
             canvas.drawCircle(0f, 0f, r, pen)
+            if (partial) canvas.clipRect(-46f, -48f, 46f, 7f)
             canvas.rotate(phase * 30f)
             repeat(12) {
                 line(0f, -r-8, 0f, -r-17)
