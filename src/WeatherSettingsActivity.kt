@@ -7,7 +7,6 @@ import android.graphics.Typeface
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import android.text.format.DateUtils
 import android.view.View
 import android.widget.*
 import com.htc.widget.weatherclock.util.WidgetUtils
@@ -28,12 +27,9 @@ class WeatherSettingsActivity : Activity() {
     }
 
     private lateinit var list: LinearLayout
-    private lateinit var status: TextView
-    private lateinit var action: Button
     private lateinit var allow: Button
     private lateinit var restriction: TextView
     private var accent = 0
-    private var statusRequest = 0
     private val dp get() = resources.displayMetrics.density
     private fun px(value: Int) = (value * dp + .5f).toInt()
     private var dirty = false
@@ -53,7 +49,7 @@ class WeatherSettingsActivity : Activity() {
         setTheme(if (Build.VERSION.SDK_INT >= 29) android.R.style.Theme_DeviceDefault_DayNight
             else android.R.style.Theme_DeviceDefault_Light)
         super.onCreate(savedInstanceState)
-        title = "HTC Weather"
+        title = "Classic clocks & effects"
         bindWidget()
         val colors = obtainStyledAttributes(intArrayOf(android.R.attr.colorAccent))
         accent = colors.getColor(0, 0xff297557.toInt())
@@ -63,15 +59,8 @@ class WeatherSettingsActivity : Activity() {
             setPadding(px(20), px(12), px(20), px(32))
         }
         setContentView(ScrollView(this).apply { fitsSystemWindows = true; addView(list) })
-        header("Weather source")
-        status = text("Checking Breezy Weather…")
-        val row = LinearLayout(this)
-        list.addView(row)
-        action = button("Set up", row) { setup() }
-        button("Breezy settings", row) {
-            val intent = Intent().setClassName(BreezyWeather.PKG, BreezyWeather.PKG + ".ui.settings.activities.SettingsActivity")
-            if (!open(intent) && !BreezyWeather.open(this)) setup()
-        }
+        header("Weather and calendars")
+        button("Open weather dashboard") { startActivity(Intent(this, LauncherActivity::class.java)) }
         header("Temperature")
         choices(listOf("Celsius (°C)", "Fahrenheit (°F)"), if (TemperatureUnit.isCelsius(this)) 0 else 1) {
             TemperatureUnit.set(this, if (it == 0) "c" else "f")
@@ -81,21 +70,6 @@ class WeatherSettingsActivity : Activity() {
             BreezyWeather.setFeelsLike(this, it)
             refresh()
         }
-        header("HTC One")
-        text("The green clock is a separate widget. Tap the time for alarms, the city for settings or the icon for weather.")
-        toggle("Animate the HTC One weather icon", prefs.getBoolean("one_motion", true)) {
-            prefs.edit().putBoolean("one_motion", it).apply()
-            OneWidget.refresh(this)
-        }
-        if (PinWidget.supported(this)) {
-            button("Add HTC One to the home screen") {
-                if (Build.VERSION.SDK_INT >= 26 &&
-                    !AppWidgetManager.getInstance(this).requestPinAppWidget(OneWidget.component(this), null, null))
-                    toast("Add HTC One from your home screen’s widget list.")
-            }
-            button("Add Flip Clock to the home screen") { PinWidget.request(this) }
-        } else text("Long-press the home screen and open Widgets → HTC Weather to add a clock.")
-
         header("Flip clock design")
         choices(listOf("Modern HTC (thin digits)", "Classic HTC (Desire)"), if (FlipStyle.classic(this)) 1 else 0) {
             FlipStyle.setClassic(this, it == 1)
@@ -132,11 +106,6 @@ class WeatherSettingsActivity : Activity() {
         }
 
         header("Dates and weather text")
-        toggle("Show the Persian date when Persian Calendar is installed. Tap the date to open it.",
-            prefs.getBoolean("persian_date", true)) {
-            prefs.edit().putBoolean("persian_date", it).apply()
-            refresh()
-        }
         text("Weather bar text size", true)
         choices(listOf("Compact", "Balanced", "Large"), prefs.getInt("bar_size", 2)) {
             prefs.edit().putInt("bar_size", it).apply()
@@ -173,7 +142,7 @@ class WeatherSettingsActivity : Activity() {
         header("Tapping the weather")
         val modes = listOf(BreezyWeather.TAP_ANIMATION, BreezyWeather.TAP_ANIMATION_FORECAST, BreezyWeather.TAP_BREEZY)
         choices(listOf("Play the Sense weather animation", "Play the animation, then show the forecast",
-            "Open Breezy Weather"), modes.indexOf(BreezyWeather.tapMode(this))) {
+            "Open the weather app"), modes.indexOf(BreezyWeather.tapMode(this))) {
             BreezyWeather.setTapMode(this, modes[it])
         }
         header("Tapping the flip clock")
@@ -190,9 +159,7 @@ class WeatherSettingsActivity : Activity() {
         }
         toggle("Hide the flip clock icon during playback", WidgetLook.hideIcon(this)) { WidgetLook.setHideIcon(this, it) }
         toggle("Animation sound when the ringer is on", BreezyWeather.animationSound(this)) { BreezyWeather.setAnimationSound(this, it) }
-        text("Tap the temperature to open Breezy Weather. Unlock animations start where you last tapped the icon.")
-        header("Updates")
-        text("Set Background updates in Breezy Weather. For instant updates, allow HTC Weather in Settings → External modules → Data sharing → Send Breezy Weather Location Update Notifier data.")
+        text("Tap the temperature to open the active weather source. Unlock animations start where you last tapped the icon.")
         header("Troubleshooting")
         restriction = text("")
         button("Unlock & battery check") { startActivity(Intent(this, DiagnosticsActivity::class.java)) }
@@ -228,31 +195,9 @@ class WeatherSettingsActivity : Activity() {
     override fun onResume() {
         super.onResume()
         permissions()
-        // A remote ContentProvider can take time to start. Keep the first draw independent of it.
-        val token = ++statusRequest
-        Thread({
-            val state = BreezyWeather.state(applicationContext)
-            runOnUiThread {
-                if (token != statusRequest || isFinishing || isDestroyed) return@runOnUiThread
-                status.text = when (state) {
-                    BreezyWeather.State.MISSING -> "Install Breezy Weather to see local conditions."
-                    BreezyWeather.State.NO_PERMISSION -> "Allow HTC Weather to read Breezy Weather."
-                    BreezyWeather.State.NO_LOCATION -> "Add a location in Breezy Weather."
-                    else -> {
-                        val last = BreezyWeather.lastSync(this)
-                        val age = if (last > 0) " · updated " + DateUtils.getRelativeTimeSpanString(last) else ""
-                        "Breezy Weather · " + BreezyWeather.lastSummary(this).ifEmpty { "Connected" } + age
-                    }
-                }
-                val ready = state == BreezyWeather.State.READY
-                action.text = if (ready) "Open Breezy" else "Set up"
-                action.setOnClickListener { if (!ready || !BreezyWeather.open(this)) setup() }
-            }
-        }, "weather-status").start()
     }
 
     override fun onPause() {
-        statusRequest++
         if (dirty) {
             list.removeCallbacks(redraw)
             redraw.run()

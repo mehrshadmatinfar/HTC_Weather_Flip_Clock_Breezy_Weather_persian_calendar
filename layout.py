@@ -32,8 +32,19 @@ for suffix in ('', '_for_5x5'):
     tree.write(p / name, encoding='utf-8', xml_declaration=True)
 
 ids = {(r.get('type'),r.get('name')):r.get('id') for r in ET.parse('base/res/values/public.xml').getroot()}
+from resources import EXTRA
+from widget_layouts import generate
+generate()
+ids.update(EXTRA)
+for kind, name in EXTRA:
+    file = Path(kind) / (name + '.xml')
+    target = Path('patch/res') / file
+    if (Path('../res') / file).exists():
+        target.parent.mkdir(exist_ok=True, parents=True)
+        target.write_bytes((Path('../res') / file).read_bytes())
+    assert target.exists(), target
 refs = set()
-files = list(p.glob('*.xml')) + list(Path('patch/res/xml').glob('*.xml'))
+files = list(Path('patch/res/anim').glob('*.xml')) + list(p.glob('*.xml')) + list(Path('patch/res/xml').glob('*.xml'))
 for path in files + [Path('patch/AndroidManifest.xml')]:
     refs.update(re.findall(r'@(\w+)/(\w+)', path.read_text()))
 defined = {(path.parent.name, path.stem) for path in files}

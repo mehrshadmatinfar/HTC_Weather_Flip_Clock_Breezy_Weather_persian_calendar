@@ -12,14 +12,22 @@ The green clock appears in the [HTC One M8 user guide, page 54](https://www.fido
 | [one_preview.xml](../res/layout/one_preview.xml) | Android 12+ picker preview with sample data |
 | [OneWidget.kt](../src/OneWidget.kt) | Weather selection, temperature units, sizing events and tap actions |
 | [OneIcon.kt](../src/OneIcon.kt) | Kotlin Canvas artwork, motion and bounded bitmap cache |
-| [WeatherBarStyle.kt](../src/WeatherBarStyle.kt) | Persian Calendar availability, local date and calendar shortcut |
-| [WeatherSettingsActivity.kt](../src/WeatherSettingsActivity.kt) | Pinning, icon motion and shared controls |
+| [WeatherBarStyle.kt](../src/WeatherBarStyle.kt) | Primary and alternative dates on the weather bar |
+| [LauncherActivity.kt](../src/LauncherActivity.kt) | Dashboard, widget picker and individual settings |
+| [WeatherSettingsActivity.kt](../src/WeatherSettingsActivity.kt) | Legacy clock settings |
+| [ClockPrefs.kt](../src/ClockPrefs.kt) | ICU calendars, date patterns, optional calendar link and clock mode |
+| [WeatherSource.kt](../src/WeatherSource.kt) | Source selection, city search, HTTPS clients and forecast cache |
+| [Forecast.kt](../src/Forecast.kt) | Display data, forecast intervals and rounded backgrounds |
+| [SkyView.kt](../src/SkyView.kt) | Dashboard video and surface lifecycle |
+| [NewsService.kt](../src/NewsService.kt) | Feed parsing, story images and news collection |
+| [widget_layouts.py](../widget_layouts.py) | Shared clock, M9, news and forecast layouts |
+| [resources.py](../resources.py) | Append-only file IDs for new widget resources |
 | [bridge.patch](../bridge.patch) | Refresh HTC One after the shared weather provider updates |
 | [layout.py](../layout.py) | Resolve resource slots and check that no upstream file is overwritten |
 
 ## Pinned files
 
-The APK keeps the original resource table. These file IDs had no backing files in v1.2.13-breezy and are populated during the build.
+The APK preserves the original resource IDs. These file IDs had no backing files in v1.2.13-breezy and are populated during the build.
 
 | ID | APK path | Contents |
 | --- | --- | --- |

@@ -1,6 +1,33 @@
 --- BreezyWeather.java
 +++ BreezyWeather.java
-@@ -206,6 +206,7 @@
+@@ -42,7 +42,7 @@
+     enum State { MISSING, NO_PERMISSION, NO_LOCATION, READY }
+
+     /** A location saved in Breezy. */
+-    static final class Place {
++    public static final class Place {
+         String id, name, state, country, timezone;
+         double lat, lon;
+         boolean current;
+@@ -89,6 +89,8 @@
+     }
+
+     static State state(Context ctx) {
++        if (WeatherSource.local(ctx)) return WeatherSource.places(ctx).isEmpty()
++                ? State.NO_LOCATION : State.READY;
+         if (!installed(ctx)) return State.MISSING;
+         if (!permitted(ctx)) return State.NO_PERMISSION;
+         return places(ctx).isEmpty() ? State.NO_LOCATION : State.READY;
+@@ -194,6 +196,8 @@
+
+     /** State for drawing the widget: cheap checks only. */
+     static State quickState(Context ctx) {
++        if (WeatherSource.local(ctx)) return WeatherSource.places(ctx).isEmpty()
++                ? State.NO_LOCATION : State.READY;
+         if (!installed(ctx)) return State.MISSING;
+         if (!permitted(ctx)) return State.NO_PERMISSION;
+         return ctx.getSharedPreferences(PREFS, 0).getBoolean(KEY_NO_LOCATION, false) ? State.NO_LOCATION : State.READY;
+@@ -206,6 +210,7 @@
      public static void setupHint(Context ctx, android.widget.RemoteViews rv) {
          try {
              WidgetLook.apply(ctx, rv);
@@ -8,17 +35,192 @@
              State s = quickState(ctx);
              if (s == State.READY) {
                  WeatherChange.apply(ctx, rv);
+@@ -220,7 +225,7 @@
+             String pkg = ctx.getPackageName();
+             int date = ctx.getResources().getIdentifier("week_date", "id", pkg);
+             int block = ctx.getResources().getIdentifier("temp_info_block", "id", pkg);
+-            String msg = s == State.MISSING ? "Tap to install Breezy Weather"
++            String msg = WeatherSource.local(ctx) ? "Choose a city" : s == State.MISSING ? "Tap to install Breezy Weather"
+                     : s == State.NO_PERMISSION ? "Tap to allow Breezy Weather" : "Add a location in Breezy Weather";
+             if (date != 0) rv.setTextViewText(date, msg);
+             Intent i = new Intent().setClassName(ctx, ClockSetupActivity.class.getName())
+@@ -244,7 +249,7 @@
+             return;
+         }
+         Intent i = alert ? ctx.getPackageManager().getLaunchIntentForPackage(PKG)
+-                : new Intent().setClassName(ctx, "com.htc.widget.weatherclock.openmeteo.CalendarTapActivity");
++                : ClockPrefs.INSTANCE.tap(ctx, 0);
+         if (i == null) return;
+         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+         rv.setOnClickPendingIntent(date, android.app.PendingIntent.getActivity(ctx, alert ? 0x8ef1 : 0x8ef0, i,
+@@ -362,6 +367,10 @@
+
+     /** Opens Breezy; false when it is not installed. */
+     static boolean open(Activity a) {
++        if (WeatherSource.local(a)) {
++            a.startActivity(new Intent(a, LauncherActivity.class));
++            return true;
++        }
+         Intent i = a.getPackageManager().getLaunchIntentForPackage(PKG);
+         if (i == null) return false;
+         try {
+@@ -373,6 +382,7 @@
+     }
+
+     static List<Place> places(Context ctx) {
++        if (WeatherSource.local(ctx)) return WeatherSource.places(ctx);
+         List<Place> out = new ArrayList<>();
+         Uri uri = Uri.parse(BASE + "locations").buildUpon().appendQueryParameter("limit", "50").build();
+         try (Cursor c = ctx.getContentResolver().query(uri, null, null, null, null)) {
+@@ -416,6 +426,7 @@
+
+     /** Breezy's full weather for a place, in °C, mph and miles (the units the HTC rows use). */
+     static JSONObject weather(Context ctx, Place p) {
++        if (WeatherSource.local(ctx)) return WeatherSource.cached(ctx);
+         Uri uri = Uri.parse(BASE + "weather").buildUpon()
+                 .appendQueryParameter("withMinutely", "false")
+                 .appendQueryParameter("withAlerts", "true")
+@@ -513,7 +524,9 @@
+
+         // Hourly: the next 12 hours, starting with the current one.
+         JSONArray hourly = w.optJSONArray("hourly");
+-        SimpleDateFormat hourLabel = WeatherLocale.hourLabelFormat(ctx, tz);
++        SimpleDateFormat hourLabel = new SimpleDateFormat(
++                ClockPrefs.is24HourFormat(ctx) ? "HH:mm" : "h a", Locale.US);
++        hourLabel.setTimeZone(tz);
+         Locale locale = WeatherLocale.userLocale(ctx);
+         int hours = 0;
+         for (int i = 0; hourly != null && i < hourly.length() && hours < FORECAST_HOURS; i++) {
+@@ -546,12 +559,16 @@
+                 }
+             }
+         }
++        double actual = temp;
+         if (feelsLike(ctx)) temp = feel;
+         long refreshed = w.optLong("refreshTime", now);
+         String coordLat = OpenMeteoBridge.formatCoord(p.lat), coordLon = OpenMeteoBridge.formatCoord(p.lon);
+
+         JSONObject r = new JSONObject();
+         r.put("type", type);
++        r.put("actualC", String.valueOf(Math.round(actual)));
++        r.put("actualF", String.valueOf(cToF(actual)));
++        r.put("provider", WeatherSource.INSTANCE.provider(ctx));
+         r.put("param1", param1);
+         r.put("param2", param2);
+         r.put("lastRequest", String.valueOf(now));
+--- ClockSetupActivity.java
++++ ClockSetupActivity.java
+@@ -36,6 +36,11 @@
+     }
+
+     private void step() {
++        if (WeatherSource.local(this)) {
++            startActivity(new Intent(this, LauncherActivity.class));
++            finish();
++            return;
++        }
+         switch (BreezyWeather.state(this)) {
+             case MISSING:
+                 dialog("Install Breezy Weather",
+--- FlipAnimV3.java
++++ FlipAnimV3.java
+@@ -181,6 +181,7 @@
+      * in the widget settings (FlipStyle.unlockFlip).
+      */
+     static void onAction(Context context, String action) {
++        if (android.content.Intent.ACTION_TIME_TICK.equals(action)) OneWidget.minute(context);
+         try {
+             Context app = app(context);
+             load(app);
+@@ -434,7 +435,7 @@
+         if (sPlaying) {
+             return;
+         }
+-        boolean is24 = DateFormat.is24HourFormat(app);
++        boolean is24 = ClockPrefs.is24HourFormat(app);
+         Calendar c = Calendar.getInstance();
+         int m = (c.get(Calendar.MINUTE) + 58) % 60;
+         c.add(Calendar.HOUR_OF_DAY, -1);
+@@ -479,7 +480,7 @@
+     private static void restore(Context app) {
+         setPrepared(app, false);
+         IconFx.restore(app);
+-        boolean is24 = DateFormat.is24HourFormat(app);
++        boolean is24 = ClockPrefs.is24HourFormat(app);
+         Calendar c = Calendar.getInstance();
+         paint(app, displayHour(c, is24), c.get(Calendar.MINUTE));
+     }
+@@ -516,7 +517,7 @@
+         if (sPlaying || !FlipStyle.useV3(app)) return;
+         boolean flipped = false;
+         try {
+-            boolean is24 = DateFormat.is24HourFormat(app);
++            boolean is24 = ClockPrefs.is24HourFormat(app);
+             Calendar c = Calendar.getInstance();
+             int h = displayHour(c, is24), m = c.get(Calendar.MINUTE);
+             Resources res = app.getResources();
+@@ -581,7 +582,7 @@
+         boolean flipped = false;
+         IconFx.Handover icon = null;
+         try {
+-            boolean is24 = DateFormat.is24HourFormat(app);
++            boolean is24 = ClockPrefs.is24HourFormat(app);
+             Calendar c = Calendar.getInstance();
+             int h = displayHour(c, is24);
+             int m = c.get(Calendar.MINUTE);
 --- OpenMeteoBridge.java
 +++ OpenMeteoBridge.java
-@@ -346,6 +346,11 @@
+@@ -253,6 +253,7 @@
+
+     static void syncAll(Context context) {
+         if (context == null) return;
++        WeatherSource.download(context);
+         synchronized (SYNC_LOCK) {
+             if (sSyncing) return;
+             sSyncing = true;
+@@ -274,7 +275,7 @@
+
+     private void syncFromBreezy() throws JSONException {
+         Context ctx = ctx();
+-        if (!BreezyWeather.installed(ctx) || !BreezyWeather.permitted(ctx)) {
++        if (!WeatherSource.local(ctx) && (!BreezyWeather.installed(ctx) || !BreezyWeather.permitted(ctx))) {
+             BreezyWeather.log(ctx, "Breezy Weather not " + (BreezyWeather.installed(ctx) ? "allowed" : "installed"));
+             refreshWidgets(ctx);
+             return;
+@@ -320,7 +321,11 @@
+             } catch (Exception e) {
+                 BreezyWeather.log(ctx, "row failed: " + e);
+             }
+-            if (row == null) row = previousRow(data, k);
++            if (row == null) {
++                JSONObject previous = previousRow(data, k);
++                if (previous != null && previous.optInt("provider", 1) == WeatherSource.INSTANCE.provider(ctx)
++                        && p.name.equals(previous.optString("curLocName"))) row = previous;
++            }
+             if (row != null) out.put(row);
+         }
+         saveArray(KEY_DATA, out);
+@@ -345,6 +350,11 @@
+
      private static void refreshWidgets(Context ctx) {
          sendAppBroadcast(ctx, new Intent(WIDGET_TRIGGER));
-         try {
++        try {
 +            OneWidget.refresh(ctx);
 +        } catch (RuntimeException e) {
 +            Log.w(TAG, "HTC One refresh failed", e);
 +        }
-+        try {
+         try {
              FlipClockTicker.tickWidgets(ctx, true);
          } catch (Throwable t) {
-             Log.w(TAG, "widget refresh failed", t);
+@@ -538,6 +548,11 @@
+         ctx.getSharedPreferences(PRISM_PREFS, 0).edit()
+                 .putString(KEY_TEMP_UNIT, "c".equalsIgnoreCase(unit) ? "c" : "f").apply();
+         sendAppBroadcast(ctx, new Intent(WIDGET_TRIGGER));
++        try {
++            OneWidget.refresh(ctx);
++        } catch (RuntimeException e) {
++            Log.w(TAG, "HTC One refresh failed", e);
++        }
+     }
+
+     // ---- JSON-array tables in SharedPreferences ----

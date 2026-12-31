@@ -1,6 +1,6 @@
 <application xmlns:android="http://schemas.android.com/apk/res/android">
     <activity android:name=".openmeteo.LauncherActivity" android:exported="true"
-        android:theme="@android:style/Theme.NoDisplay">
+        android:theme="@android:style/Theme.Material.Light.NoActionBar">
         <intent-filter>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
@@ -15,7 +15,19 @@
             <action android:name="android.intent.action.TIMEZONE_CHANGED" />
             <action android:name="android.intent.action.LOCALE_CHANGED" />
             <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            <action android:name="android.intent.action.BOOT_COMPLETED" />
         </intent-filter>
         <meta-data android:name="android.appwidget.provider" android:resource="@xml/weather_trans_clock_4x1" />
     </receiver>
+    <receiver android:name=".openmeteo.NewsWidget" android:exported="false" android:label="HTC One • Weather &amp; News">
+        <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+        <meta-data android:name="android.appwidget.provider" android:resource="@xml/news_widget" />
+    </receiver>
+    <receiver android:name=".openmeteo.FullWidget" android:exported="false" android:label="HTC One X • Full Weather">
+        <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+        <meta-data android:name="android.appwidget.provider" android:resource="@xml/full_widget" />
+    </receiver>
+    <service android:name=".openmeteo.NewsService" android:permission="android.permission.BIND_REMOTEVIEWS" android:exported="false" />
+    <activity android:name=".openmeteo.StoryActivity" android:exported="false" android:excludeFromRecents="true"
+        android:theme="@android:style/Theme.NoDisplay" />
 </application>

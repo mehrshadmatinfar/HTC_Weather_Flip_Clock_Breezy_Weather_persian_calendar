@@ -23,6 +23,9 @@ unzip -p apktool.jar prebuilt/linux/aapt2_64 >aapt2
 chmod +x aapt2
 unzip -qo kotlin.zip
 java -jar apktool.jar d -f -s "$apk" -o base
+java -jar apktool.jar d -r -f "$apk" -o code
+python3 ../clocks.py
+java -jar apktool.jar b code -o clocks.apk
 rm -rf classes dex stubs patch src generated
 mkdir -p classes dex stubs patch/res/{layout,values,xml} src generated
 unzip -q bridge.zip '*/source/breezybridge/*' -d src

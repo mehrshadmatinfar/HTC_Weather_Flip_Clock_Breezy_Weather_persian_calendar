@@ -5,6 +5,8 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffXfermode
 import android.view.View
 import android.widget.RemoteViews
 import com.htc.widget.weatherclock.R
@@ -38,14 +40,16 @@ internal object OneIcon {
         R.id.fc_day_1, R.id.fc_icon_1, R.id.fc_temp_1, R.id.fc_day_2, R.id.fc_icon_2,
         R.id.fc_temp_2, R.id.fc_day_3, R.id.fc_icon_3, R.id.fc_temp_3)
     private var previous: Sky? = null
+    private var lastColor = Color.WHITE
     private var cycle = emptyList<Bitmap>()
 
-    @Synchronized fun bind(views: RemoteViews, sky: Sky, motion: Boolean) {
+    @Synchronized fun bind(views: RemoteViews, sky: Sky, motion: Boolean, ink: Int) {
         val animate = motion && sky != Sky.EMPTY
         val count = if (animate) frames.size else 1
-        if (previous != sky || cycle.size != count) {
-            cycle = List(count) { draw(sky, it.toFloat()/count) }
+        if (previous != sky || cycle.size != count || lastColor != ink) {
+            cycle = List(count) { draw(sky, it.toFloat()/count, ink) }
             previous = sky
+            lastColor = ink
         }
         views.setViewVisibility(R.id.icon_group, if (animate) View.VISIBLE else View.GONE)
         views.setViewVisibility(R.id.icon, if (animate) View.GONE else View.VISIBLE)
@@ -53,11 +57,11 @@ internal object OneIcon {
         else views.setImageViewBitmap(R.id.icon, cycle.first())
     }
 
-    private fun draw(sky: Sky, phase: Float): Bitmap {
+    private fun draw(sky: Sky, phase: Float, ink: Int): Bitmap {
         val bitmap = Bitmap.createBitmap(112, 112, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         val pen = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.WHITE
+            color = ink
             style = Paint.Style.STROKE
             strokeWidth = 4f
             strokeCap = Paint.Cap.ROUND
@@ -82,9 +86,9 @@ internal object OneIcon {
             if (!foreground) {
                 // Occlude the sun or moon behind the moving cloud.
                 pen.style = Paint.Style.FILL
-                pen.color = 0xff49aa78.toInt()
+                pen.xfermode = PorterDuffXfermode(PorterDuff.Mode.CLEAR)
                 canvas.drawPath(outline, pen)
-                pen.color = Color.WHITE
+                pen.xfermode = null
                 pen.style = Paint.Style.STROKE
             }
             canvas.drawPath(outline, pen)
