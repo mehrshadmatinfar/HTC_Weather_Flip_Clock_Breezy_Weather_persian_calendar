@@ -14,12 +14,17 @@ The green clock appears in the [HTC One M8 user guide, page 54](https://www.fido
 | [OneIcon.kt](../src/OneIcon.kt) | Kotlin Canvas artwork, motion and bounded bitmap cache |
 | [WeatherBarStyle.kt](../src/WeatherBarStyle.kt) | Primary and alternative dates on the weather bar |
 | [LauncherActivity.kt](../src/LauncherActivity.kt) | Dashboard, widget picker and individual settings |
-| [WeatherSettingsActivity.kt](../src/WeatherSettingsActivity.kt) | Legacy clock settings |
+| [WeatherSettingsActivity.kt](../src/WeatherSettingsActivity.kt) | Compatibility hook for adding existing weather widgets from a launcher. It has no settings screen. |
+| [FlipPreview.kt](../src/FlipPreview.kt) | Renders the selected flip face in the Widgets editor using the home-screen layout and digit resources |
+| [flip_bar.xml](../res/layout/flip_bar.xml) | Reserves the high/low row and gives the rest to the temperature when the alternative date is off |
+| [sun_rays.xml](../res/drawable/sun_rays.xml) | Transparent-centered ray animation for the flip clock |
 | [ClockPrefs.kt](../src/ClockPrefs.kt) | ICU calendars, date patterns, optional calendar link and clock mode |
 | [WeatherSource.kt](../src/WeatherSource.kt) | Source selection, city search, HTTPS clients and forecast cache |
 | [Forecast.kt](../src/Forecast.kt) | Display data, forecast intervals and rounded backgrounds |
 | [SkyView.kt](../src/SkyView.kt) | Dashboard video and surface lifecycle |
-| [NewsService.kt](../src/NewsService.kt) | Feed parsing, story images and news collection |
+| [NewsService.kt](../src/NewsService.kt) | Metro layout, story images, bounded caches and the news collection |
+| [NewsSources.kt](../src/NewsSources.kt) | RSS editions, feed parsing, excluded publishers and image hosts |
+| [ClockMenu.kt](../src/ClockMenu.kt) | Launcher placement and city settings for the other five HTC providers |
 | [widget_layouts.py](../widget_layouts.py) | Shared clock, M9, news and forecast layouts |
 | [resources.py](../resources.py) | Append-only file IDs for new widget resources |
 | [bridge.patch](../bridge.patch) | Refresh HTC One after the shared weather provider updates |
@@ -73,7 +78,7 @@ The 19 legacy weather layouts and nine transparent-clock classes below remain in
 
 ## Shared playback files
 
-Tapping the icon uses the [Breezy bridge](https://github.com/BuksaPC/htc-honor-weather-flip-clock/tree/v1.2.13-breezy/source/breezybridge/src/com/htc/widget/weatherclock/openmeteo) playback path in `WeatherAnim.java` and `AnimScene.java`. The build checks each original asset against the pinned APK. The clock’s small icons are drawn separately in Kotlin.
+Tapping an HTC One or M9 weather icon opens the HTC Weather dashboard. The flip clock alone has a configurable animation on tap. It uses the [Breezy bridge](https://github.com/BuksaPC/htc-honor-weather-flip-clock/tree/v1.2.13-breezy/source/breezybridge/src/com/htc/widget/weatherclock/openmeteo) playback path in `WeatherAnim.java` and `AnimScene.java`. The build checks each original asset against the pinned APK. The clock’s small icons are drawn separately in Kotlin.
 
 <details>
 <summary>Sense scenes (44)</summary>

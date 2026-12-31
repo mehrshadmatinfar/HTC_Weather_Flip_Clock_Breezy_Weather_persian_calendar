@@ -29,6 +29,15 @@ for suffix in ('', '_for_5x5'):
     position = list(root).index(original)
     root.remove(original)
     root.insert(position, ET.parse('../res/layout/flip_bar.xml').getroot())
+    # Animate the existing weather image in place. The former overlay had its own sun.
+    attr = '{' + ns + '}'
+    frame = next(el for el in root.iter('FrameLayout') if el.find(f"./*[@{attr}id='@id/sun']") is not None)
+    icon = frame.find(f"./*[@{attr}id='@id/sun']")
+    holder = ET.Element('ViewFlipper', {attr+'id':'@id/image_layout', attr+'layout_width':'match_parent',
+        attr+'layout_height':'match_parent', attr+'inAnimation':'@anim/minute_in', attr+'animateFirstView':'true'})
+    frame.insert(list(frame).index(icon), holder)
+    frame.remove(icon)
+    holder.append(icon)
     tree.write(p / name, encoding='utf-8', xml_declaration=True)
 
 ids = {(r.get('type'),r.get('name')):r.get('id') for r in ET.parse('base/res/values/public.xml').getroot()}
@@ -43,8 +52,11 @@ for kind, name in EXTRA:
         target.parent.mkdir(exist_ok=True, parents=True)
         target.write_bytes((Path('../res') / file).read_bytes())
     assert target.exists(), target
+rays = Path('patch/res/drawable/abc_ratingbar_small_material.xml')
+rays.parent.mkdir(exist_ok=True)
+rays.write_bytes(Path('../res/drawable/sun_rays.xml').read_bytes())
 refs = set()
-files = list(Path('patch/res/anim').glob('*.xml')) + list(p.glob('*.xml')) + list(Path('patch/res/xml').glob('*.xml'))
+files = [rays] + list(Path('patch/res/anim').glob('*.xml')) + list(p.glob('*.xml')) + list(Path('patch/res/xml').glob('*.xml'))
 for path in files + [Path('patch/AndroidManifest.xml')]:
     refs.update(re.findall(r'@(\w+)/(\w+)', path.read_text()))
 defined = {(path.parent.name, path.stem) for path in files}

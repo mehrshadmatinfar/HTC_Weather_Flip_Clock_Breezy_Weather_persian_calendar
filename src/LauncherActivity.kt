@@ -33,6 +33,8 @@ private val paper = 0xffeff4f5.toInt()
 class LauncherActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListener {
     private var page = 0
     private var tab = 0
+    private var clock=ClockMenu.WEATHER
+    private var clockId=0
     private var editing: Pair<WidgetKind,Int>? = null
     private lateinit var root: LinearLayout
     private lateinit var section: LinearLayout
@@ -92,8 +94,15 @@ class LauncherActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeL
         }
         root=column().apply { fitsSystemWindows=true; setBackgroundColor(paper) }
         setContentView(root)
-        page=saved?.getInt("page") ?: 0
+        page=saved?.getInt("page") ?: if (intent.getBooleanExtra("flip",false)) 3 else 0
         tab=saved?.getInt("tab") ?: 0
+        val clockType=saved?.getInt("clock") ?: intent.getIntExtra("clock",0)
+        ClockMenu.entries.firstOrNull { it.type==clockType }?.let {
+            clock=it
+            val wanted=saved?.getInt("clockId") ?: intent.getIntExtra("clockId",0)
+            clockId=if (wanted in it.ids(this)) wanted else 0
+            if (saved==null) page=4
+        }
         val id=saved?.getInt("id",-1) ?: intent.getIntExtra("edit",-1)
         val kind=WidgetKind.entries.firstOrNull {
             if (id==0) saved?.getString("kind")==it.name else id>0 && id in it.ids(this)
@@ -106,6 +115,8 @@ class LauncherActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeL
         super.onSaveInstanceState(out)
         out.putInt("page",page)
         out.putInt("tab",tab)
+        out.putInt("clock",clock.type)
+        out.putInt("clockId",clockId)
         editing?.let { out.putString("kind",it.first.name); out.putInt("id",it.second) }
     }
 
@@ -137,7 +148,7 @@ class LauncherActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeL
     override fun onBackPressed() = back()
 
     private fun back() {
-        if (editing!=null) navigate(1) else if (page!=0) navigate(0) else finish()
+        if (editing!=null || page==3 || page==4) navigate(1) else if (page!=0) navigate(0) else finish()
     }
 
     private fun navigate(p: Int, target: Pair<WidgetKind,Int>?=null) {
@@ -158,11 +169,16 @@ class LauncherActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeL
         root.put(scroll,MATCH,0,1f)
         if (page==0) weather() else {
             body.pad(16,16)
-            if (page==2) settings() else editing?.let { editor(it.first,it.second) } ?: widgets()
+            when (page) {
+                2 -> settings()
+                3 -> flipEditor()
+                4 -> clockMenu(clock,clockId)
+                else -> editing?.let { editor(it.first,it.second) } ?: widgets()
+            }
         }
         val nav=row().apply { setBackgroundColor(Color.WHITE) }
         listOf("Weather","Widgets","Settings").forEachIndexed { index,title ->
-            val selected = index==page
+            val selected = index==page || (index==1 && page in 3..4)
             val color = if (selected) accent else muted
             val cell=column().apply {
                 gravity=Gravity.CENTER
@@ -384,7 +400,7 @@ class LauncherActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeL
 
     private fun toast(msg: String) = Toast.makeText(this,msg,Toast.LENGTH_LONG).show()
 
-    private fun search(mode: Int) {
+    private fun search(mode: Int, pick: ((JSONObject)->Unit)?=null) {
         val token=WeatherSource.key(this)
         if (mode==WeatherSource.ACCU && token.isEmpty()) { apiKey(); return }
         prompt("Find city","City name") { query ->
@@ -404,8 +420,10 @@ class LauncherActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeL
                     val names=cities.map { city -> listOf("name","region","country").map { city.optString(it) }
                         .filter { it.isNotBlank() }.distinct().joinToString(", ") }
                     options("Choose a city",names,-1) { i ->
-                        WeatherSource.choose(this, if (WeatherSource.selected(this)==0) 0 else mode, cities[i], mode)
-                        navigate(0)
+                        if (pick!=null) pick(cities[i]) else {
+                            WeatherSource.choose(this, if (WeatherSource.selected(this)==0) 0 else mode, cities[i], mode)
+                            navigate(0)
+                        }
                     }
                 }
             },"city-search").start()
@@ -450,6 +468,10 @@ class LauncherActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeL
             TemperatureUnit.set(this,if(it==0) "c" else "f")
             syncSettings()
         }
+        toggle("Use feels-like temperature (≈)",BreezyWeather.feelsLike(this)) {
+            BreezyWeather.setFeelsLike(this,it)
+            syncSettings()
+        }
         toggle("Animated weather scene",prefs.getBoolean("sky_motion",true)) {
             prefs.edit().putBoolean("sky_motion",it).apply()
         }
@@ -492,15 +514,35 @@ class LauncherActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeL
                 syncSettings()
             }
         }
-        group("Connections")
+        group("Calendar links")
+        toggle("Open calendar when tapping the date",BreezyWeather.dateOpensCalendar(this)) {
+            BreezyWeather.setDateOpensCalendar(this,it)
+            syncSettings()
+        }
         toggle("Open Persian dates in Persian Calendar",prefs.getBoolean("persian_link",true)) {
             prefs.edit().putBoolean("persian_link",it).apply()
             syncSettings()
         }
         note("Dates are calculated on this device. Taps fall back to your calendar app when Persian Calendar is unavailable.")
-        entry("Classic clocks & effects","Flip design, notifications, sounds and unlock") { classic() }
+        group("Notifications")
+        toggle("Weather in notifications and on the lock screen",WeatherNotification.enabled(this)) {
+            WeatherNotification.setEnabled(this,it)
+            if (it) notifyPermission()
+        }
+        toggle("Warn of rain, snow or storms in the next two hours",RainWarning.enabled(this)) {
+            RainWarning.setEnabled(this,it)
+            if (it) notifyPermission()
+        }
+        group("Troubleshooting")
+        DiagnosticsActivity.restriction(this)?.let { note(it) }
+        entry("Unlock & battery check","Check background permissions") {
+            startActivity(Intent(this,DiagnosticsActivity::class.java))
+        }
+        toggle("Record debug log",ClockLog.enabled(this)) { ClockLog.setEnabled(this,it) }
+        note("Logs clock updates every minute. Turn this off after troubleshooting.")
         group("About HTC Weather")
-        note("Version 1.3  ·  Mehrshad Matinfar\nBased on BuksaPC’s Breezy edition. Weather from your selected provider. Open-Meteo uses GeoNames for city search.")
+        note("Version 1.3.1  ·  Mehrshad Matinfar\nBased on BuksaPC’s Breezy edition. Weather from your selected provider. Open-Meteo uses GeoNames for city search.")
+        entry("Report a bug on Telegram","@mehrshadmatinfar") { link("https://t.me/mehrshadmatinfar") }
         entry("Weather data by Open-Meteo","open-meteo.com") { link("https://open-meteo.com/") }
         entry("AccuWeather developer portal") { link("https://developer.accuweather.com/") }
     }
@@ -521,18 +563,36 @@ class LauncherActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeL
     override fun onRequestPermissionsResult(code: Int, permissions: Array<out String>, results: IntArray) {
         super.onRequestPermissionsResult(code,permissions,results)
         if (code==42) syncSettings()
+        if (code==43) {
+            WeatherNotification.update(this)
+            RainWarning.check(this)
+        }
     }
 
-    private fun classic() = startActivity(Intent(this,WeatherSettingsActivity::class.java))
+    private fun notifyPermission() {
+        if (Build.VERSION.SDK_INT>=33 && !WeatherNotification.permitted(this))
+            requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS),43)
+    }
+
+    private fun allowUnlock() {
+        val request=UnlockWeather.missingPermission(this,UnlockWeather.enabled(this)) ?: return
+        runCatching { startActivity(request) }
+            .recoverCatching { startActivity(Intent(request.action)) }
+            .onFailure { toast("Open Android settings to grant access.") }
+    }
 
     private fun widgets() {
         title("Widgets")
+        group("HTC Flip Clock")
+        entry("Design & effects","Clock face, weather bar, forecast and animations") { navigate(3) }
+        section.put(action("＋  Add to home screen") { PinWidget.request(this) },top=4)
+        section.put(View(this),MATCH,7)
         for (kind in WidgetKind.entries) {
             group(kind.title)
             val ids=kind.ids(this)
             entry("Default design",when(kind) {
                 WidgetKind.ONE -> "One or M9 · Clock and weather"
-                WidgetKind.NEWS -> "Pinned weather over scrolling headlines"
+                WidgetKind.NEWS -> "Fixed clock over scrolling photo tiles"
                 WidgetKind.FULL -> "Weather scene and four forecasts"
             }) { navigate(1,kind to 0) }
             ids.forEachIndexed { index,id ->
@@ -541,9 +601,208 @@ class LauncherActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeL
             section.put(action("＋  Add to home screen") { pin(kind) },top=4)
             section.put(View(this),MATCH,7)
         }
-        group("Classic HTC")
-        entry("Flip clock & classic widgets","Shared design, animation and alerts") { classic() }
-        note("To place a classic widget, long-press your home screen and choose Widgets → HTC Weather.")
+        group("More HTC widgets")
+        for (menu in ClockMenu.entries) {
+            val ids=menu.ids(this)
+            fun edit(id: Int) {
+                clock=menu
+                clockId=id
+                navigate(4)
+            }
+            entry(menu.title,menu.cells+"   ·   Settings and placement") { edit(0) }
+            ids.forEachIndexed { index,id ->
+                entry(menu.title+" · "+(index+1),"Edit home screen widget #$id") { edit(id) }
+            }
+        }
+    }
+
+    private fun clockMenu(menu: ClockMenu, id: Int) {
+        body.put(label("‹   All widgets",15,accent,true).apply {
+            pad(4,8)
+            setOnClickListener { navigate(1) }
+        })
+        title(menu.title)
+        val picture=resources.getIdentifier(menu.preview,"drawable",packageName)
+        if (picture!=0) body.put(ImageView(this).apply {
+            contentDescription=menu.title+" · "+menu.cells
+            background=rounded(0xff506475.toInt())
+            setImageResource(picture)
+            scaleType=ImageView.ScaleType.FIT_CENTER
+            pad(12,12)
+        },MATCH,162,top=10)
+        group(if (id==0) "Default settings · "+menu.cells else "Home screen widget #$id")
+        fun city(slot: Int, title: String) {
+            val current=menu.location(this,id,slot)
+            entry(title,current?.optString("name") ?: "Follow weather location") {
+                val choices=mutableListOf("Follow weather location")
+                val canSearch=menu!=ClockMenu.WEATHER && menu!=ClockMenu.COMPACT
+                if (canSearch) choices.add("Find another city…")
+                if (WeatherSource.provider(this)==WeatherSource.BREEZY) choices.add("Saved Breezy locations…")
+                fun select(data: JSONObject?) {
+                    menu.prefs(this,id).edit().putString("location$slot",data?.toString().orEmpty()).apply()
+                    menu.update(this,id)
+                    draw()
+                }
+                options(title,choices,if (current==null) 0 else -1) { which ->
+                    when {
+                        which==0 -> select(null)
+                        canSearch && which==1 -> search(WeatherSource.OPEN,::select)
+                        else -> Thread({
+                            val places=BreezyWeather.places(applicationContext)
+                            runOnUiThread {
+                                if (isFinishing || isDestroyed || page!=4) return@runOnUiThread
+                                if (places.isEmpty()) toast("Add a city in Breezy Weather first.")
+                                else options("Breezy locations",places.map { it.name },-1) { index ->
+                                    val p=places[index]
+                                    select(JSONObject().put("name",p.name).put("tz",p.timezone)
+                                        .put("country",p.country).put("region",p.state).put("lat",p.lat).put("lon",p.lon))
+                                }
+                            }
+                        },"saved-cities").start()
+                    }
+                }
+            }
+        }
+        if (menu==ClockMenu.TRAVEL) {
+            city(0,"Left city")
+            city(1,"Right city")
+        } else if (menu!=ClockMenu.WEATHER && menu!=ClockMenu.COMPACT ||
+            WeatherSource.provider(this)==WeatherSource.BREEZY || menu.location(this,id,0)!=null) city(0,"City")
+        if (menu==ClockMenu.ANALOG) note("Resize the clock on the home screen by dragging its edges.")
+        if (menu==ClockMenu.WEATHER || menu==ClockMenu.COMPACT) {
+            entry("Weather location",Forecast.read(this)?.optString("curLocName") ?: "Choose in Settings") { navigate(2) }
+        }
+        group("Shared settings")
+        if (menu!=ClockMenu.ANALOG && menu!=ClockMenu.WEATHER) {
+            choice("Time format",ClockPrefs.hours,prefs.getInt("hours",0)) {
+                prefs.edit().putInt("hours",it).apply()
+                refreshDesign()
+            }
+        }
+        if (menu==ClockMenu.WEATHER || menu==ClockMenu.COMPACT || menu==ClockMenu.TRAVEL) {
+            choice("Temperature",listOf("Celsius (°C)","Fahrenheit (°F)"),if (TemperatureUnit.isCelsius(this)) 0 else 1) {
+                TemperatureUnit.set(this,if (it==0) "c" else "f")
+                syncSettings()
+            }
+            toggle("Use feels-like temperature",BreezyWeather.feelsLike(this)) {
+                BreezyWeather.setFeelsLike(this,it)
+                syncSettings()
+            }
+        }
+        entry("Weather source",WeatherSource.names[WeatherSource.provider(this)]) { navigate(2) }
+        body.put(action(if (id==0) "Add to home screen" else "Done",true) {
+            if (id!=0) navigate(1)
+            else if (!menu.pin(this)) toast("Long-press the home screen and choose Widgets → HTC Weather.")
+        },top=16)
+        body.put(action(if (id==0) "Reset location defaults" else "Use location defaults") {
+            menu.prefs(this,id).edit().clear().apply()
+            menu.update(this,id)
+            draw()
+        },top=8)
+    }
+
+    private fun refreshDesign() {
+        // Redraw from the existing forecast. Appearance changes require no provider calls.
+        OpenMeteoBridge.refreshWidgets(applicationContext)
+        draw()
+    }
+
+    private fun flipEditor() {
+        body.put(label("‹   All widgets",15,accent,true).apply {
+            pad(4,8)
+            setOnClickListener { navigate(1) }
+        })
+        title("HTC Flip Clock")
+        val row=Forecast.read(this)
+        runCatching { FlipPreview.render(this,row) }.onSuccess { bitmap ->
+            body.put(ImageView(this).apply {
+                setImageBitmap(bitmap)
+                adjustViewBounds=true
+                scaleType=ImageView.ScaleType.FIT_CENTER
+                contentDescription="Flip clock preview"
+            },top=10)
+            if (row==null) body.put(label("Sample weather",13,muted).apply { gravity=Gravity.CENTER })
+        }.onFailure { android.util.Log.w("HTCWeather","Flip preview unavailable",it) }
+
+        group("Design")
+        choice("Clock face",listOf("Modern HTC","Classic Desire"),if (FlipStyle.classic(this)) 1 else 0) {
+            FlipStyle.setClassic(this,it==1)
+            refreshDesign()
+        }
+        choice("Weather bar text",listOf("Compact","Balanced","Large"),prefs.getInt("bar_size",2)) {
+            prefs.edit().putInt("bar_size",it).apply()
+            refreshDesign()
+        }
+        if (Build.VERSION.SDK_INT>=31) {
+            choice("Weather icon",listOf("Small","Normal","Large","Extra large"),
+                WidgetLook.ICON_SIZES.indexOf(WidgetLook.iconSize(this)).coerceAtLeast(0)) {
+                WidgetLook.setIconSize(this,WidgetLook.ICON_SIZES[it])
+                refreshDesign()
+            }
+            choice("Forecast icons",listOf("Small","Medium","Large"),WidgetLook.forecastIcons(this)) {
+                WidgetLook.setForecastIcons(this,it)
+                refreshDesign()
+            }
+        }
+        toggle("Five-day forecast",WidgetForecast.enabled(this)) {
+            WidgetForecast.setEnabled(this,it)
+            refreshDesign()
+        }
+        toggle("Show alerts in place of the date",BreezyWeather.alertsOnWidget(this)) {
+            BreezyWeather.setAlertsOnWidget(this,it)
+            refreshDesign()
+        }
+        note("These settings apply to all flip clocks. Stretch the widget one row taller to see the forecast.")
+        entry("Dates & time","Choose calendars and time format in Settings") { navigate(2) }
+
+        group("Motion & sound")
+        val unlock=(if (FlipStyle.unlockFlip(this)) 1 else 0) + (if (UnlockWeather.enabled(this)) 2 else 0)
+        choice("After unlocking",listOf("Nothing","Flip clock","Weather animation","Flip clock and weather"),unlock) {
+            FlipStyle.setUnlockFlip(this,it==1 || it==3)
+            UnlockWeather.setEnabled(this,it>=2)
+            draw()
+            if (it>=2) allowUnlock()
+        }
+        toggle("Flip sound when the ringer is on",FlipSound.enabled(this)) {
+            FlipSound.setEnabled(this,it)
+            draw()
+            if (it) allowUnlock()
+        }
+        if ((UnlockWeather.enabled(this) || FlipSound.enabled(this)) &&
+            UnlockWeather.missingPermission(this,UnlockWeather.enabled(this))!=null)
+            entry("Allow unlock effects","Review Android permissions") { allowUnlock() }
+        toggle("Animate weather changes",WeatherChange.enabled(this)) { WeatherChange.setEnabled(this,it) }
+        val effects=listOf(IconFx.OFF,IconFx.AFTER_UNLOCK,IconFx.HD2_ORIGINAL,IconFx.ALWAYS)
+        choice("Animated icon",listOf("Off","After unlocking","Original HD2","Always"),
+            effects.indexOf(IconFx.mode(this)).coerceAtLeast(0)) {
+            IconFx.setMode(this,effects[it])
+            refreshDesign()
+        }
+        group("Tap actions")
+        choice("Clock",listOf("Open alarms","Flip the clock"),if (ClockTap.flips(this)) 1 else 0) {
+            ClockTap.setFlips(this,it==1)
+            refreshDesign()
+        }
+        val taps=listOf(BreezyWeather.TAP_ANIMATION,BreezyWeather.TAP_ANIMATION_FORECAST,BreezyWeather.TAP_BREEZY)
+        choice("Weather icon",listOf("Animate","Animate, then show forecast","Open weather app"),
+            taps.indexOf(BreezyWeather.tapMode(this)).coerceAtLeast(0)) {
+            BreezyWeather.setTapMode(this,taps[it])
+            refreshDesign()
+        }
+        choice("Weather animation",listOf("Sense 3","HTC Weather video"),if (BreezyWeather.animationVideo(this)) 1 else 0) {
+            BreezyWeather.setAnimationVideo(this,it==1)
+            draw()
+        }
+        if (!BreezyWeather.animationVideo(this)) {
+            choice("Animation size",listOf("Grow from icon","Full screen"),if (WidgetLook.animFullScreen(this)) 1 else 0) {
+                WidgetLook.setAnimFullScreen(this,it==1)
+                draw()
+            }
+        }
+        toggle("Hide icon during playback",WidgetLook.hideIcon(this)) { WidgetLook.setHideIcon(this,it) }
+        toggle("Weather sound when the ringer is on",BreezyWeather.animationSound(this)) {
+            BreezyWeather.setAnimationSound(this,it)
+        }
     }
 
     private fun pin(kind: WidgetKind) {
@@ -568,26 +827,41 @@ class LauncherActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeL
         preview.addView(views.apply(this,preview))
         preview.addView(View(this).apply { isClickable=true })
         body.put(preview,MATCH,h+10,top=12)
+        if (kind==WidgetKind.NEWS) {
+            val stories=Headlines.cached(this,s.feed)
+            val tiles=if (stories.length()>0) Headlines.tiles(this,s.feed,stories,if (stories.length()>2) 1 else 0)
+                else {
+                    val left=JSONObject().put("source",Headlines.labels[s.feed]).put("title","World headlines")
+                    val right=JSONObject().put("source","Preview").put("title","Science and technology")
+                    Headlines.row(this,s.feed,left,1,null,right,null)
+                }
+            val panel=FrameLayout(this)
+            panel.addView(tiles.apply(this,panel))
+            panel.addView(View(this).apply { isClickable=true })
+            body.put(panel,MATCH,146,top=3)
+        }
         group(info)
         fun save(key: String, value: Int) {
             s.prefs.edit().putInt(key,value).apply()
             OneWidget.refresh(this)
             draw()
         }
+        if (kind==WidgetKind.NEWS) {
+            choice("News source",Headlines.labels,s.feed) { save("feed",it) }
+            note("Photo mix combines The Guardian, France 24, Ars Technica and Tehran Times. Swipe the tiles below the clock. Tap a story to read it.")
+            group("Clock header")
+        }
         if (kind!=WidgetKind.FULL) {
             choice("Layout",listOf("HTC One · Icon right","One M9 · Icon left"),if (s.m9) 1 else 0) { save("layout",it) }
             choice("Time format",listOf("Use app setting")+ClockPrefs.hours,s.value("time",-1)+1) { save("time",it-1) }
             toggle("Animate minute changes",s.transition) { save("transition",if(it) 1 else 0) }
         } else choice("Forecast strip",listOf("Next four days","Next four hours"),s.forecast) { save("forecast",it) }
-        if (kind==WidgetKind.NEWS) {
-            choice("Headlines",Headlines.labels,s.feed) { save("feed",it) }
-            note("Swipe through stories below the fixed clock. Tap a headline to open the article.")
-        }
         choice("Temperature",listOf("Use app setting","Celsius","Fahrenheit"),s.units) { save("units",it) }
         if (ClockPrefs.calendar(this,1)!="off") {
             toggle("Show alternative date",s.value("alt",1)==1) { save("alt",if(it) 1 else 0) }
         }
         toggle("Weather icon animation",s.motion) { save("motion",if(it) 1 else 0) }
+        note("Tap the weather icon on your home screen to open HTC Weather.")
         group("Background")
         choice("Style",listOf("Solid color","Transparent","Random daily color","Weather scene"),s.style) { save("style",it) }
         if (s.style==0) {

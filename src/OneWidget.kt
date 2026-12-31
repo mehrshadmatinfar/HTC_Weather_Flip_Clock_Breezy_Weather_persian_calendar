@@ -31,7 +31,7 @@ class WidgetStyle(val c: Context, val kind: WidgetKind, val id: Int) {
     fun value(key: String, fallback: Int) = prefs.getInt(key, defaults.getInt(key, fallback))
     val m9 = value("layout", if (kind==WidgetKind.NEWS) 1 else 0)==1
     val radius = value("radius", 18)
-    val feed = value("feed",0)
+    val feed = value("feed",0).coerceIn(Headlines.labels.indices)
     val motion = value("motion", if (c.prefs.getBoolean("one_motion",true)) 1 else 0)==1
     val transition = value("transition",1)==1
     val hours = value("time",-1).takeIf { it>=0 } ?: c.prefs.getInt("hours",0)
@@ -143,9 +143,8 @@ open class OneWidget : AppWidgetProvider() {
             if (s.value("alt",1)==0) v.setViewVisibility(R.id.week_date_right,View.GONE)
             v.setOnClickPendingIntent(R.id.week_date,if (BreezyWeather.dateOpensCalendar(c))
                 c.tap(8202, ClockPrefs.tap(c,0)) else null)
-            val anim = if (row==null) dashboard else WeatherAnim.getIntent(c,
-                Intent(c,ClockSetupActivity::class.java), f.code, f.code<33)
-            v.setOnClickPendingIntent(R.id.weather_block,c.tap(8205,anim))
+            // One, M9 and the news header always open the weather dashboard directly.
+            v.setOnClickPendingIntent(R.id.weather_block,c.tap(8205,dashboard))
             v.setContentDescription(R.id.weather_block,"${f.city}, ${f.sky.description}, ${f.temp}")
             val dark = s.style==0 && Color.luminance(color)>.46f
             val ink = if (dark) 0xff162738.toInt() else Color.WHITE

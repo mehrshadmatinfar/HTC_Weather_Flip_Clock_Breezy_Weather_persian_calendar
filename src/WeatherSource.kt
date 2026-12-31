@@ -19,7 +19,7 @@ internal object Network {
             conn.connectTimeout = 6500
             conn.readTimeout = 8500
             conn.instanceFollowRedirects = false
-            conn.setRequestProperty("User-Agent", "HTCWeather/1.3 Android")
+            conn.setRequestProperty("User-Agent", "HTCWeather/1.3.1 Android")
             if (key.isNotEmpty()) {
                 require(conn.url.host == "dataservice.accuweather.com")
                 conn.setRequestProperty("Authorization", "Bearer $key")

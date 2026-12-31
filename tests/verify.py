@@ -37,11 +37,20 @@ with ZipFile(sys.argv[1]) as upstream, ZipFile(apk) as built:
         assert ('Lcom/htc/widget/weatherclock/openmeteo/' + cls + ';').encode() in dex, cls
 
 manifest = dump('AndroidManifest.xml')
+assert 'openmeteo.WeatherSettingsActivity' not in manifest
+assert 'openmeteo.ClockPinned' in manifest
+assert manifest.count('="android.intent.category.LAUNCHER"')==1
+assert b'Classic clocks & effects' not in dex
+assert b'feeds.bbci.co.uk' not in dex
+assert b'ichef.bbci.co.uk' not in dex
+assert dump('res/layout/news_story.xml').count('E: ImageView ')==2
+rays = dump('res/drawable/abc_ratingbar_small_material.xml')
+assert 'E: vector ' in rays and 'E: path ' in rays and 'android:drawable(' not in rays
 assert 'android.permission.INTERNET' in manifest
 assert 'org.breezyweather.READ_PROVIDER' in manifest
 assert 'com.byagowi.persiancalendar' in manifest
 assert 'android.intent.category.LAUNCHER' in manifest
-assert re.search(r'versionName\(.*?\)="1\.3"', manifest)
+assert re.search(r'versionName\(.*?\)="1\.3\.1"', manifest)
 assert manifest.count('="android.appwidget.provider"') == 9
 assert '.openmeteo.OneWidget' in manifest and '@0x7f070007' in manifest
 metadata = dump('res/xml/weather_trans_clock_4x1.xml')

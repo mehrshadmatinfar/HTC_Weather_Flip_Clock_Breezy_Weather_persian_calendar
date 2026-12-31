@@ -7,5 +7,5 @@ ecj -cp android.jar -d stubs $(find src/bridge/stubs generated -name '*.java')
 kotlinc/bin/kotlinc -jvm-target 1.8 -cp android.jar:stubs -d classes ../src src/bridge/src
 ecj -cp "android.jar:stubs:classes:$stdlib" -d classes $(find src/bridge/src -name '*.java')
 # Keep the external smali interface, drop unused Kotlin library classes.
-java -cp r8.jar com.android.tools.r8.R8 --release --lib android.jar --classpath stubs \
+java -cp r8-8.7.18.jar com.android.tools.r8.R8 --release --lib android.jar --classpath stubs \
     --min-api 24 --output dex --pg-conf ../keep.pro $(find classes -name '*.class') "$stdlib"

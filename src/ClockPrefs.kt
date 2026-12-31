@@ -24,7 +24,7 @@ object ClockPrefs {
     }
 
     fun calendar(c: Context, slot: Int) = c.prefs.getString("calendar$slot", if (slot==0) "gregorian"
-        else if (c.prefs.getBoolean("persian_date", true)) "persian" else "off")!!
+        else if (c.prefs.getBoolean("persian_date", false)) "persian" else "off")!!
     fun pattern(c: Context, slot: Int) = c.prefs.getString("pattern$slot", if (slot==0) patterns.first() else "d MMMM")!!
     fun format(cal: String, pattern: String, millis: Long = System.currentTimeMillis()): String {
         if (cal == "off") return ""

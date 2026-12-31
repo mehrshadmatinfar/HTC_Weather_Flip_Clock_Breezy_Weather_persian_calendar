@@ -55,6 +55,8 @@ def generate():
     news[1][:] = [ET.parse('../res/layout/news_story.xml').getroot()]
     view(news,'text').set(a+'text','WORLD NEWS')
     view(news,'item_text').set(a+'text','Headlines from around the world')
+    view(news,'text2').set(a+'text','TECHNOLOGY')
+    view(news,'title').set(a+'text','Science and innovation')
     save(news,'news_preview')
     full = ET.parse('../res/templates/full_widget.xml').getroot()
     full[0][1][1][0] = deepcopy(icon)

@@ -1,13 +1,13 @@
-# HTC Weather 1.3
+# HTC Weather 1.3.1
 
-An Android weather dashboard and nine home-screen widgets. Version 1.3 runs on Android 7.0 or later. It can show weather and two dates without installing any companion apps.
+An Android weather dashboard and nine home-screen widgets. Version 1.3.1 runs on Android 7.0 or later. It can show weather and two dates without installing any companion apps.
 
 ## First launch
 
 1. Open **HTC Weather**. Choose a city and select the correct region from the results.
 2. Switch between **Now**, **Hourly** and **4-day**. Tap the city to change it or the refresh arrow to request new data.
-3. Open **Widgets**. Choose **Default design** for a widget type, then **Add to home screen**. You can also use your launcher’s widget picker.
-4. To customize a placed widget, tap its city or choose the numbered copy under **Widgets**. A copy inherits each default until you change that field. **Use design defaults** resets that copy.
+3. Open **Widgets**. Choose **Design & effects** for HTC Flip Clock, **Default design** for a One widget or an entry under **More HTC widgets**. Then choose **Add to home screen**. You can also use your launcher’s widget picker.
+4. To customize a placed HTC One widget, tap its city or choose the numbered copy under **Widgets**. A copy inherits each default until you change that field. **Use design defaults** resets that copy.
 
 ### Weather sources
 
@@ -27,17 +27,39 @@ Built-in forecasts normally refresh at most once per hour when active. Refreshin
 | Design | Controls |
 | --- | --- |
 | HTC One • Weather Clock | M8 with the icon on the right, or M9 with the icon on the left. Set clock format, minute transitions, icon motion, units, corners and background per copy. |
-| HTC One • Weather & News | A fixed clock above a scrolling list. Choose BBC World, Google News or Google News Technology. Tap a headline to open the article. The feeds are public English-language RSS editions. This widget has no access to personal Google Discover recommendations. |
+| HTC One • Weather & News | A pinned clock over a scrolling Metro layout. Large lead photos alternate with pairs of smaller tiles. Tap a tile to open the article. Choose a feed independently for each copy. |
 | HTC One X • Full Weather | Current conditions over a weather scene with four upcoming days or hours. Tap the strip for the dashboard. |
-| Classic widgets | The six original HTC entries remain available in the launcher. **Classic clocks & effects** controls flip styles, notifications, sounds, weather scenes, text sizes and the optional five-day strip. These preferences are shared. |
+| HTC Flip Clock | Under **Widgets → HTC Flip Clock → Design & effects**, preview the clock, switch between Modern and Classic, change bar text and icon sizes, add the five-day strip and configure sounds, taps and unlock effects. The settings apply to all flip clocks. |
+| Other original widgets | **Widgets → More HTC widgets** has a separate menu for Weather, Weather Clock, Digital Clock, Travel Clock and Analog Clock. Set the default location or edit a placed copy. The Travel Clock supports separate cities on its left and right sides. Time and temperature preferences marked **Shared settings** apply across the app. |
 
-The three One designs support a solid preset, custom RGB hex color, transparent surface, daily color or weather scene. The daily color is stable for the local day. The **Weather & News** background controls apply to its clock header. Tap the weather icon for the configured animation or open action. On the One clocks, the time opens alarms and the temperature opens the dashboard.
+The three One designs support a solid preset, custom RGB hex color, transparent surface, daily color or weather scene. The daily color is stable for the local day. The **Weather & News** background controls apply to its clock header. On One and M9 headers, including the news header, the weather icon and temperature open HTC Weather directly. The time opens alarms. The Flip Clock has a separate tap action and can still play a weather scene.
 
 The launcher keeps time with Android TextClock. The brief slide and fade uses the existing minute broadcast while the app process is alive. If the launcher suspends animation or Android stops the process the time can still advance. No extra per-frame alarms are used.
 
+### Flip clock in 1.3.1
+
+The flip clock uses a single weather image. In sunny conditions the animation rotates a transparent ring of rays around the sun. A condition change animates the incoming image in place. The city aligns with the date and condition, without a location pin. The clock keeps its original digit artwork. The bar uses regular text and a lighter temperature with a raised unit. A reading marked **≈** is the feels-like temperature.
+
+The old menu has been removed. Use **Settings** for weather, calendars, notifications and troubleshooting. Dragging a flip clock to the home screen connects it to the active forecast. To see the optional five-day forecast, resize the widget one row taller.
+
+### News sources
+
+In **Widgets → Weather & News**, open a design and select **News source**. **Photo mix** interleaves four feeds. The first stories use photos from the publishers when available. Text-only stories use solid color tiles. The feed retains the last successful edition offline.
+
+| Edition | Choices |
+| --- | --- |
+| Photo mix | The Guardian World, France 24, Ars Technica and Tehran Times |
+| World and regional | The Guardian World, France 24, Sky News, Al Jazeera, Euronews, NPR and Tehran Times |
+| Persian | ISNA and IRNA |
+| Technology and science | Ars Technica, Android Authority, Engadget, WIRED, TechCrunch, Space.com, ScienceDaily and The Guardian Science |
+| Business, environment and sports | The Guardian Business, Environment and Sport, plus ESPN |
+| Aggregated headlines | Google News and Google News Technology |
+
+The source list contains 23 public RSS feeds and the mix. It filters BBC and CNN publisher labels and domains in aggregated stories. Google News is a public edition, independent of a personal Discover account. Source availability and photo coverage vary by region.
+
 ### Dates and time
 
-Choose **Settings → Primary date** and **Alternative date** independently. Select Gregorian, Persian, Chinese, Islamic civil, Umm al-Qura, Hebrew, Indian, Buddhist, Japanese or Coptic. Turn the second line off if you prefer one date. Android ICU calculates dates in the phone’s time zone. The dashboard and One designs show both dates, as does the 4×2 flip weather bar. The smaller legacy layouts retain their original space limits.
+Choose **Settings → Primary date** and **Alternative date** independently. Select Gregorian, Persian, Chinese, Islamic civil, Umm al-Qura, Hebrew, Indian, Buddhist, Japanese or Coptic. The alternative calendar starts off. An upgrade keeps an explicit calendar choice. Choose **Settings → Alternative date → Calendar → Off** for a larger current temperature spanning the two upper rows of the flip clock. The high and low stay on the bottom row. Android ICU calculates dates in the phone’s time zone. The dashboard and One designs show both dates, as does the 4×2 flip weather bar. The smaller legacy layouts retain their original space limits.
 
 Each date supports presets, uppercase and a custom ICU pattern. For example, choose `MMM` and uppercase for **DEC**, `MM` for **12**, `EEEE` for **Wednesday**, or `EEE` and uppercase for **WED**. Choose short patterns for smaller widgets. Persian dates can open [Persian Calendar](https://github.com/persian-calendar/persian-calendar) if installed. Other dates use the system calendar. Date display requires no calendar permission.
 
@@ -45,13 +67,13 @@ Each date supports presets, uppercase and a custom ICU pattern. For example, cho
 
 ## Data and permissions
 
-The application requests Internet access for the selected weather service and news feeds. City searches and forecast requests go to the provider you choose. BBC thumbnails load from the BBC image service. The app does not request GPS access. It stores the AccuWeather key in private preferences with app backup disabled. To remove the key, clear the field and save. No key ships in the repository.
+The application requests Internet access for the selected weather service and news feeds. City searches and forecast requests go to the provider you choose. News requests go to the selected feeds and their image hosts. The app caches resized pictures on the device. A separate clock city lookup uses Open-Meteo geocoding. The app does not request GPS access. It stores the AccuWeather key in private preferences with app backup disabled. To remove the key, clear the field and save. No key ships in the repository.
 
 The classic clock can request calendar event access, notifications and exact alarms. Unlock effects may need usage access and permission to draw over other apps. Keep debug logging off unless diagnosing a problem.
 
 ## Updating
 
-The application ID is `com.htc.widget.weatherclock` and version code is `663091327`. Android requires the previous signing key for an in-place update. Uninstalling an older build removes its widgets and settings.
+The application ID is `com.htc.widget.weatherclock` and version code is `663091328`. Android requires the previous signing key for an in-place update. Uninstalling an older build removes its widgets and settings.
 
 ## Build from source
 
@@ -69,11 +91,11 @@ export KEYSTORE="$HOME/keys/HTC-Weather-Release.p12"
 bash sign-release.sh
 ```
 
-Keep the key and its password private. The resulting file is `build/HTC-Weather-1.3.apk`.
+Keep the key and its password private. The resulting file is `build/HTC-Weather-1.3.1.apk`.
 
 ## Android framework tests
 
-After the build, run `bash tests/android/run.sh` to test Android 11 and 15 with Robolectric. The first run downloads about 500 MB of test dependencies and checks them against [pinned hashes](tests/android/dependencies). Test data is synthetic and no provider credentials are needed. Screenshots are saved in `build/android-tests/`. The suite exercises both adapters, the clock animation, calendar output, widget profiles, headline rows and dashboard navigation. The precompiled HTC interfaces use test doubles in these framework tests. Actual launcher restrictions, account permissions and video decoding still need a device check.
+After the build, run `bash tests/android/run.sh` to test Android 11 and 15 with Robolectric. The first run downloads about 500 MB of test dependencies and checks them against [pinned hashes](tests/android/dependencies). Test data is synthetic and no provider credentials are needed. Screenshots are saved in `build/android-tests/`. The tests render the flip clock with and without a second calendar, check that the rays have a transparent center, verify the city pin is cleared and exercise all nine widget menus. They also check One and M9 tap targets, news source filtering and paired tiles. The suite also exercises both adapters, the clock animation, calendar output, widget profiles, headline rows and dashboard navigation. The precompiled HTC interfaces use test doubles in these framework tests. Actual launcher restrictions, account permissions and video decoding still need a device check.
 
 ## Implementation and credits
 

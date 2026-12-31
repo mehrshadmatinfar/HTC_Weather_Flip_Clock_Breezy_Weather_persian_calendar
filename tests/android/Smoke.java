@@ -26,6 +26,173 @@ public class Smoke {
    Bitmap img=Bitmap.createBitmap(width,height,Bitmap.Config.ARGB_8888);
    v.draw(new Canvas(img));try(FileOutputStream s=new FileOutputStream(name+".png")) {img.compress(Bitmap.CompressFormat.PNG,100,s);}
  }
+ static int dimension(Context c,String key) {
+   return c.getResources().getDimensionPixelSize(c.getResources().getIdentifier(key,"dimen",c.getPackageName()));
+ }
+ static void flip(Context c, FrameLayout root, JSONObject data, SharedPreferences p) throws Exception {
+   int w=dimension(c,"weatherclock_digitalclock_width");
+   int h=dimension(c,"weatherclock_base_margin_top")+dimension(c,"weatherclock_base_height");
+   int previous=0,range=0;
+   float font=0;
+   assertEquals("off",ClockPrefs.INSTANCE.calendar(c,1));
+   p.edit().putInt("hours",1).putInt("fx_test_code",3).apply();
+   IconFx.setMode(c,IconFx.ALWAYS);
+   JSONObject row=new JSONObject(data.toString()).put("curConditionId",3).put("curTempC","12")
+        .put("highTempC","16").put("lowTempC","8");
+   for (boolean dual:new boolean[]{false,true}) {
+     if (dual) p.edit().putString("calendar1","persian").apply();
+     RemoteViews rv=FlipPreview.INSTANCE.views(c,row,10,8);
+     // Simulate the compound drawable installed by HTC's original city binder.
+     rv.setTextViewCompoundDrawables(R.id.city_name,android.R.drawable.ic_menu_mylocation,0,0,0);
+     WeatherBarStyle.apply(c,rv);
+     IconFx.apply(c,rv);
+     View v=rv.apply(c,root);
+     shot(v,w,h,dual?"Flip-Dual":"Flip-Clock");
+     TextView city=v.findViewById(R.id.city_name);
+     assertNull(city.getCompoundDrawables()[0]);
+     TextView date=v.findViewById(R.id.week_date_right);
+     assertEquals(dual?View.VISIBLE:View.GONE,date.getVisibility());
+     assertEquals(View.VISIBLE,v.findViewById(R.id.sun).getVisibility());
+     assertEquals(View.GONE,v.findViewById(R.id.action_bar_spinner).getVisibility());
+     assertEquals(View.GONE,v.findViewById(R.id.search_plate).getVisibility());
+     if (android.os.Build.VERSION.SDK_INT>=31) {
+       ProgressBar rays=v.findViewById(R.id.action_bar_title);
+       assertEquals(View.VISIBLE,rays.getVisibility());
+       android.graphics.drawable.Drawable halo=rays.getIndeterminateDrawable();
+       Bitmap bounds=Bitmap.createBitmap(128,128,Bitmap.Config.ARGB_8888);
+       halo.setBounds(0,0,128,128);
+       halo.draw(new Canvas(bounds));
+       int visible=0;
+       for(int x=0;x<128;x++) for(int y=0;y<128;y++) {
+         int alpha=Color.alpha(bounds.getPixel(x,y));
+         if(Math.hypot(x-64,y-64)<36) assertEquals(0,alpha);
+         if(alpha>0) visible++;
+       }
+       assertTrue(visible>0);
+     }
+     TextView temp=v.findViewById(R.id.temperature);
+     int low=v.findViewById(R.id.high_low_temp).getHeight();
+     if(!dual) {
+       previous=temp.getHeight(); range=low; font=temp.getTextSize();
+     } else {
+       assertEquals("10 Dey",date.getText().toString());
+       assertEquals(previous,temp.getHeight()+date.getHeight());
+       assertEquals(range,low);
+       assertTrue(font>1.5*temp.getTextSize());
+     }
+   }
+   if (android.os.Build.VERSION.SDK_INT>=31) {
+     IconFx.setMode(c,IconFx.HD2_ORIGINAL);
+     RemoteViews original=FlipPreview.INSTANCE.views(c,row,10,8);
+     IconFx.apply(c,original);
+     View hd=original.apply(c,root);
+     assertEquals(View.INVISIBLE,hd.findViewById(R.id.sun).getVisibility());
+     assertEquals(View.GONE,hd.findViewById(R.id.action_bar_title).getVisibility());
+     assertEquals(View.VISIBLE,hd.findViewById(R.id.spacer).getVisibility());
+   }
+   p.edit().putString("calendar1","off").putBoolean("persian_date",true).putInt("hours",2).apply();
+   assertEquals("off",ClockPrefs.INSTANCE.calendar(c,1));
+   FlipStyle.setClassic(c,true);
+   IconFx.setMode(c,IconFx.OFF);
+   RemoteViews original=FlipPreview.INSTANCE.views(c,row,22,18);
+   IconFx.apply(c,original);
+   View classic=original.apply(c,root);
+   shot(classic,w,h,"Classic");
+   assertEquals(View.GONE,classic.findViewById(R.id.week_date_right).getVisibility());
+   assertEquals(View.GONE,classic.findViewById(R.id.digital_am_pm).getVisibility());
+   assertEquals(View.GONE,classic.findViewById(R.id.action_bar_title).getVisibility());
+   FlipStyle.setClassic(c,false);
+   p.edit().remove("persian_date").apply();
+   p.edit().remove("hours").remove("calendar1").remove("fx_test_code").remove("icon_fx_mode").apply();
+ }
+ static void sampleTiles(Context c, FrameLayout root) throws Exception {
+   if (android.os.Build.VERSION.SDK_INT<31) return;
+   boolean photos=new File("samples/gallery.json").isFile();
+   JSONArray samples=photos?new JSONArray(read("samples/gallery.json")):Headlines.INSTANCE.parse(read("google.xml"));
+   ByteArrayOutputStream fallback=new ByteArrayOutputStream();
+   Bitmap blank=Bitmap.createBitmap(32,32,Bitmap.Config.ARGB_8888);
+   blank.eraseColor(Color.rgb(25,124,134));
+   blank.compress(Bitmap.CompressFormat.PNG,100,fallback);
+   java.lang.reflect.Field field=Headlines.class.getDeclaredField("photos");
+   field.setAccessible(true);
+   android.util.LruCache<String,Bitmap> images=(android.util.LruCache<String,Bitmap>)field.get(null);
+   for(int i=0;i<samples.length();i++){
+     JSONObject story=samples.getJSONObject(i);
+     boolean wide=i%3==0;
+     if(!photos) story.put("photo","https://i.guim.co.uk/test/"+i+".jpg");
+     images.put((wide?"w":"s")+story.getString("photo"),
+        Headlines.INSTANCE.thumbnail(photos?Files.readAllBytes(Paths.get("samples/picture"+i)):fallback.toByteArray(),wide));
+   }
+   c.getSharedPreferences("metro_news",0).edit().putString("feed0",samples.toString())
+       .putLong("when0",System.currentTimeMillis()).apply();
+   WidgetStyle profile=new WidgetStyle(c,WidgetKind.NEWS,93);
+   JSONObject row=new JSONObject("{curLocName:'Tehran',curConditionId:3,curTempC:12,highTempC:16,lowTempC:8}");
+   RemoteViews widget=OneWidget.Companion.render(profile,row,340,400,false);
+   android.appwidget.AppWidgetHostView host=new android.appwidget.AppWidgetHostView(c);
+   root.addView(host);
+   View header=widget.apply(c,host);
+   host.addView(header);
+   ListView list=header.findViewById(R.id.list);
+   shot(header,680,800,"Metro");
+   assertEquals(photos?4:6,list.getCount());
+   assertTrue(list.getChildCount()>=2);
+   assertNotNull(((ImageView)list.getChildAt(0).findViewById(R.id.image)).getDrawable());
+   View pair=list.getChildAt(1);
+   for(int index:new int[]{1,2}) {
+     assertTrue(pair.findViewById(index==1?R.id.list_item:R.id.contentPanel).performClick());
+     Intent story=org.robolectric.Shadows.shadowOf((Application)c).getNextStartedActivity();
+     assertNotNull(story);
+     assertEquals(StoryActivity.class.getName(),story.getComponent().getClassName());
+     assertEquals(samples.getJSONObject(index).getString("link"),story.getStringExtra("url"));
+   }
+   int[] before=new int[2],after=new int[2];
+   header.findViewById(R.id.weather_block).getLocationInWindow(before);
+   list.setSelection(2);
+   shot(header,680,800,"Metro-second");
+   header.findViewById(R.id.weather_block).getLocationInWindow(after);
+   assertArrayEquals(before,after);
+   assertEquals(2,list.getFirstVisiblePosition());
+   root.removeView(host);
+ }
+ static void checkFeeds(Context c, FrameLayout root) throws Exception {
+   Headlines h=Headlines.INSTANCE;
+   String xml="<rss xmlns:media='http://search.yahoo.com/mrss/'><channel>";
+   for(String source:new String[]{"BBC News","CNN","Another outlet"}) {
+      xml+="<item><title>Local news - "+source+"</title><source>"+source+"</source>"+
+        "<link>https://news.google.com/articles/"+source.substring(0,2)+"</link></item>";
+   }
+   xml+="<item><title>Photo</title><link>https://www.theguardian.com/news/1</link>"+
+     "<media:content width='460' url='https://i.guim.co.uk/test.jpg'/></item></channel></rss>";
+   JSONArray clean=h.parse(xml);
+   assertEquals(2,clean.length());
+   assertEquals("Another outlet",clean.getJSONObject(0).getString("source"));
+   assertEquals("https://i.guim.co.uk/test.jpg",clean.getJSONObject(1).getString("photo"));
+   assertFalse(h.allowed("https://www.bbc.com/news"));
+   assertFalse(h.allowed("https://edition.cnn.com/example"));
+   assertFalse(h.allowed("https://example.com@news.google.com/news"));
+   assertFalse(NewsSources.INSTANCE.picture("https://i.guim.co.uk.fake.example/news.jpg"));
+   assertFalse(NewsSources.INSTANCE.picture("http://i.guim.co.uk/news.jpg"));
+   View pair=h.tiles(c,1,h.parse(read("google.xml")),1,false).apply(c,root);
+   assertEquals(View.VISIBLE,pair.findViewById(R.id.contentPanel).getVisibility());
+   assertEquals("Test headline 1",((TextView)pair.findViewById(R.id.item_text)).getText().toString());
+   assertEquals("Test headline 2",((TextView)pair.findViewById(R.id.title)).getText().toString());
+   Bitmap swatch=Bitmap.createBitmap(32,32,Bitmap.Config.ARGB_8888);
+   swatch.eraseColor(Color.CYAN);
+   ByteArrayOutputStream bytes=new ByteArrayOutputStream();
+   swatch.compress(Bitmap.CompressFormat.PNG,100,bytes);
+   Bitmap preview=h.thumbnail(bytes.toByteArray(),true);
+   assertEquals(312,preview.getWidth());
+   assertTrue(Color.green(preview.getPixel(10,12))>Color.green(preview.getPixel(10,134)));
+   if (new File("samples/feeds.tsv").isFile()) {
+     for(String line:read("samples/feeds.tsv").trim().split("\n")) {
+        String[] parts=line.split("\t");
+        int idx=Integer.parseInt(parts[0]);
+        JSONArray stories=NewsSources.INSTANCE.parse(read("samples/"+parts[1]+".xml"),NewsSources.INSTANCE.getEditions().get(idx));
+        System.out.println("Source "+idx+" passed with "+stories.length()+" stories");
+        assertTrue("Source "+idx,stories.length()>0);
+     }
+   }
+ }
  @Test public void render() throws Exception {
    Context c=RuntimeEnvironment.getApplication();
    java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("Asia/Tehran"));
@@ -49,8 +216,10 @@ public class Smoke {
    Activity host=Robolectric.buildActivity(Activity.class).setup().get();
    FrameLayout root=new FrameLayout(host);
    host.setTheme(android.R.style.Theme_Material_Light_NoActionBar); host.setContentView(root);
+   flip(c,root,row,p);
+   checkFeeds(c,root);
    long fresh=System.currentTimeMillis();
-   c.getSharedPreferences("headlines",0).edit().putString("feed1",Headlines.INSTANCE.parse(read("google.xml")).toString()).putLong("when1",fresh).apply();
+   c.getSharedPreferences("metro_news",0).edit().putString("feed1",Headlines.INSTANCE.parse(read("google.xml")).toString()).putLong("when1",fresh).apply();
    NewsService svc=Robolectric.buildService(NewsService.class).create().get();
    RemoteViewsService.RemoteViewsFactory rows=svc.onGetViewFactory(new Intent().putExtra("source",1));
    rows.onDataSetChanged();
@@ -73,6 +242,10 @@ public class Smoke {
        assertTrue(stories.getCount()>1);
      }
      if(kind!=WidgetKind.FULL){
+       assertTrue(v.findViewById(R.id.weather_block).performClick());
+       Intent opened=org.robolectric.Shadows.shadowOf((Application)c).getNextStartedActivity();
+       assertNotNull(opened);
+       assertEquals(LauncherActivity.class.getName(),opened.getComponent().getClassName());
        RemoteViews partial=new RemoteViews(c.getPackageName(),s.getLayout());
        partial.setDisplayedChild(R.id.clock_area,0);partial.reapply(c,v);
        ViewFlipper flipper=v.findViewById(R.id.clock_area);
@@ -82,6 +255,7 @@ public class Smoke {
      } else assertEquals(4,((ViewGroup)v.findViewById(R.id.forecast_row)).getChildCount());
      shot(v,680,kind==WidgetKind.ONE?224:620,kind.name()+version);root.removeView(hostView);
    }
+   sampleTiles(c,root);
    SharedPreferences style1=c.getSharedPreferences("widget_1",0);
    style1.edit().putInt("style",1).apply();
    assertEquals(0,new WidgetStyle(c,WidgetKind.ONE,1).color());
@@ -95,7 +269,25 @@ public class Smoke {
    java.lang.reflect.Method go=a.getClass().getDeclaredMethod("navigate",int.class,kotlin.Pair.class);
    go.setAccessible(true);
    go.invoke(a,1,null);shot(home,720,1420,"widgets");
-   go.invoke(a,1,new kotlin.Pair<>(WidgetKind.NEWS,0));shot(home,720,1420,"editor");
+   go.invoke(a,3,null);shot(home,720,1420,"flip-editor");
+   for(WidgetKind kind:WidgetKind.values()) {
+      go.invoke(a,1,new kotlin.Pair<>(kind,0));
+      shot(home,720,1420,kind==WidgetKind.NEWS?"editor":"menu-"+kind.name());
+   }
+   java.lang.reflect.Field clock=a.getClass().getDeclaredField("clock");clock.setAccessible(true);
+   for(ClockMenu menu:ClockMenu.values()) {
+      clock.set(a,menu);
+      go.invoke(a,4,null);
+      shot(home,720,1420,"menu-"+menu.name());
+      android.os.Bundle opts=menu.options(c,78);
+      assertEquals(78,opts.getInt("appWidgetId"));
+      assertEquals("Current City",opts.getString("code_"));
+      assertEquals(menu.getType(),opts.getInt("index"));
+   }
+   ClockMenu travel=ClockMenu.TRAVEL;
+   travel.prefs(c,88).edit().putString("location1",place.toString()).apply();
+   assertEquals("Asia/Tehran",travel.options(c,88).getString("timezone2_"));
+   assertEquals("Current City",travel.options(c,89).getString("code2_"));
    go.invoke(a,2,null);shot(home,720,1420,"settings");
    p.edit().putInt("hours",1).apply();
    assertFalse(ClockPrefs.is24HourFormat(c));

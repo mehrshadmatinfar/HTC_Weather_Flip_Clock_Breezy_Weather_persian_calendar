@@ -6,6 +6,7 @@
             <category android:name="android.intent.category.LAUNCHER" />
         </intent-filter>
     </activity>
+    <receiver android:name=".openmeteo.ClockPinned" android:exported="false" />
     <receiver android:name=".openmeteo.OneWidget" android:exported="false"
         android:label="HTC One • Weather Clock">
         <intent-filter>

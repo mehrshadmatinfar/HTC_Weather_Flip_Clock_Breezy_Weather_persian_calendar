@@ -10,3 +10,9 @@ for folder in ('smali', 'smali_classes2'):
             path.write_text(text.replace(old, new))
             files += 1
 assert files == 12, files
+
+# Match the spacing of the high and low temperatures on the Sense weather bar.
+bar = Path('code/smali_classes2/com/htc/widget/weatherclock/openmeteo/WeatherBar.smali')
+source = bar.read_text()
+assert source.count(r'"\u00b0/"') == 1
+bar.write_text(source.replace(r'"\u00b0/"', r'"\u00b0 / "'))

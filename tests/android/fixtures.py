@@ -34,7 +34,7 @@ hourly = dict(time=[start+i*3600 for i in range(48)], temperature_2m=[7]*48,
               precipitation_probability=[25]*48, is_day=[int(7 <= i%24 <= 17) for i in range(48)])
 Path('forecast.json').write_text(json.dumps(dict(current=current, daily=daily, hourly=hourly)))
 
-for source, domain in [('news', 'www.bbc.co.uk'), ('google', 'news.google.com')]:
+for source, domain in [('news', 'www.theguardian.com'), ('google', 'news.google.com')]:
     rows = ''.join(f'<item><title>Test headline {i}</title><link>https://{domain}/news/{i}</link>'
                    f'<source>Example news</source></item>' for i in range(8))
     Path(source+'.xml').write_text('<rss><channel>'+rows+'</channel></rss>')

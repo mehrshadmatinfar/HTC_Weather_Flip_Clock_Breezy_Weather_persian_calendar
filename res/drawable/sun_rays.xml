@@ -1,0 +1,20 @@
+<!-- The weather condition bitmap already contains the disk. Only light outside
+     it rotates, even when the launcher changes the size of the icon. -->
+<rotate xmlns:android="http://schemas.android.com/apk/res/android"
+    android:fromDegrees="0" android:toDegrees="360" android:pivotX="50%" android:pivotY="50%">
+    <vector android:width="96dp" android:height="96dp"
+        android:viewportWidth="100" android:viewportHeight="100">
+        <path android:fillColor="#42FFAD29" android:pathData="
+            M46,18 L50,1 L54,18 Z M82,46 L99,50 L82,54 Z
+            M46,82 L50,99 L54,82 Z M18,46 L1,50 L18,54 Z
+            M70,25 L84,16 L75,30 Z M75,70 L84,84 L70,75 Z
+            M30,75 L16,84 L25,70 Z M25,30 L16,16 L30,25 Z" />
+        <group android:rotation="22.5" android:pivotX="50" android:pivotY="50">
+            <path android:fillColor="#52FFDA53" android:pathData="
+                M48,18 L50,6 L52,18 Z M82,48 L94,50 L82,52 Z
+                M48,82 L50,94 L52,82 Z M18,48 L6,50 L18,52 Z
+                M71,26 L81,19 L74,29 Z M74,71 L81,81 L71,74 Z
+                M29,74 L19,81 L26,71 Z M26,29 L19,19 L29,26 Z" />
+        </group>
+    </vector>
+</rotate>

@@ -53,7 +53,21 @@
          if (i == null) return;
          i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
          rv.setOnClickPendingIntent(date, android.app.PendingIntent.getActivity(ctx, alert ? 0x8ef1 : 0x8ef0, i,
-@@ -362,6 +367,10 @@
+@@ -273,10 +278,9 @@
+             if (id == 0 || row == null) return;
+             String t = row.optString(TemperatureUnit.isCelsius(ctx) ? "curTempC" : "curTempF", "");
+             if (t.isEmpty()) return;
+-            String label = "Feels like ";
+-            android.text.SpannableString s = new android.text.SpannableString(label + t);
+-            s.setSpan(new android.text.style.RelativeSizeSpan(0.4f), 0, label.length(), 0);
+-            rv.setTextViewText(id, s);
++            // Leave room for three-digit readings and the unit on the large single-date bar.
++            rv.setTextViewText(id, "≈" + t);
++            rv.setContentDescription(id, "Feels like " + t);
+         } catch (Throwable t) {
+             Log.w(TAG, "feels-like label failed", t);
+         }
+@@ -362,6 +366,10 @@
 
      /** Opens Breezy; false when it is not installed. */
      static boolean open(Activity a) {
@@ -64,7 +78,7 @@
          Intent i = a.getPackageManager().getLaunchIntentForPackage(PKG);
          if (i == null) return false;
          try {
-@@ -373,6 +382,7 @@
+@@ -373,6 +381,7 @@
      }
 
      static List<Place> places(Context ctx) {
@@ -72,7 +86,7 @@
          List<Place> out = new ArrayList<>();
          Uri uri = Uri.parse(BASE + "locations").buildUpon().appendQueryParameter("limit", "50").build();
          try (Cursor c = ctx.getContentResolver().query(uri, null, null, null, null)) {
-@@ -416,6 +426,7 @@
+@@ -416,6 +425,7 @@
 
      /** Breezy's full weather for a place, in °C, mph and miles (the units the HTC rows use). */
      static JSONObject weather(Context ctx, Place p) {
@@ -80,7 +94,7 @@
          Uri uri = Uri.parse(BASE + "weather").buildUpon()
                  .appendQueryParameter("withMinutely", "false")
                  .appendQueryParameter("withAlerts", "true")
-@@ -513,7 +524,9 @@
+@@ -513,7 +523,9 @@
 
          // Hourly: the next 12 hours, starting with the current one.
          JSONArray hourly = w.optJSONArray("hourly");
@@ -91,7 +105,7 @@
          Locale locale = WeatherLocale.userLocale(ctx);
          int hours = 0;
          for (int i = 0; hourly != null && i < hourly.length() && hours < FORECAST_HOURS; i++) {
-@@ -546,12 +559,16 @@
+@@ -546,12 +558,16 @@
                  }
              }
          }
@@ -168,6 +182,15 @@
              Calendar c = Calendar.getInstance();
              int h = displayHour(c, is24);
              int m = c.get(Calendar.MINUTE);
+@@ -770,7 +771,7 @@
+     }
+
+     /** The card's own digits: both ViewFlipper children get each digit, so whichever one is shown is right. */
+-    private static void base(RemoteViews rv, Resources res, String pkg, int h, int m) {
++    static void base(RemoteViews rv, Resources res, String pkg, int h, int m) {
+         int[] hh = hour(h);
+         int[] digits = {hh[0], hh[1], hh[2], m / 10, m % 10};
+         for (int i = 0; i < SLOTS.length; i++) {
 --- OpenMeteoBridge.java
 +++ OpenMeteoBridge.java
 @@ -253,6 +253,7 @@
@@ -200,9 +223,12 @@
              if (row != null) out.put(row);
          }
          saveArray(KEY_DATA, out);
-@@ -345,6 +350,11 @@
+@@ -343,8 +348,13 @@
+         RainWarning.check(ctx);
+     }
 
-     private static void refreshWidgets(Context ctx) {
+-    private static void refreshWidgets(Context ctx) {
++    static void refreshWidgets(Context ctx) {
          sendAppBroadcast(ctx, new Intent(WIDGET_TRIGGER));
 +        try {
 +            OneWidget.refresh(ctx);
@@ -224,3 +250,97 @@
      }
 
      // ---- JSON-array tables in SharedPreferences ----
+--- IconFx.java
++++ IconFx.java
+@@ -105,10 +105,10 @@
+                 rv.setViewVisibility(cv, v.equals(clipNow) ? VISIBLE : GONE);
+                 if (v.equals(clipNow)) placeClip(ctx, rv, cv);
+             }
+-            if (enabled(ctx) && !WeatherAnim.iconHiddenForTap()) {
++            if (!WeatherAnim.iconHiddenForTap()) {
+                 rv.setViewVisibility(sunId, hidden || hd2 != null ? INVISIBLE : VISIBLE);
+             }
+-            float[][] fx = playing(ctx) && !sIntro && (code == sCode || mode(ctx) == ALWAYS) && BreezyWeather.quickState(ctx) == BreezyWeather.State.READY
++            float[][] fx = hd2 == null && !hidden && !WeatherAnim.iconHiddenForTap() && playing(ctx) && !sIntro && (code == sCode || mode(ctx) == ALWAYS) && BreezyWeather.quickState(ctx) == BreezyWeather.State.READY
+                     ? IconFxTable.get(code) : null;
+             int[] views = {rays, rain, snow, flash};
+             if (fx == null) {
+@@ -221,6 +221,7 @@
+             sHandler.removeCallbacksAndMessages(null);
+             rv.setImageViewResource(img, clean != 0 && fx ? clean : icon);  // what the effects will fall over
+             rv.setViewVisibility(sun, INVISIBLE);
++            rv.setViewVisibility(id(app, "action_bar_spinner"), GONE);
+             hideFx(app, rv);
+             rv.setViewVisibility(flip, VISIBLE);
+             rv.setDisplayedChild(flip, 0);
+@@ -311,6 +312,7 @@
+             sUntil = 0;
+             RemoteViews rv = views(app);
+             rv.setViewVisibility(sun, INVISIBLE);
++            rv.setViewVisibility(id(app, "action_bar_spinner"), GONE);
+             hideFx(app, rv);
+             if (flip != 0) rv.setViewVisibility(flip, GONE);
+             sClip = null;
+@@ -372,7 +374,11 @@
+             RemoteViews rv = views(app);
+             hideFx(app, rv);
+             rv.setImageViewResource(sun, icon);
+-            boolean fading = clean != 0 && fade != 0 && fadeImg != 0 && shown(app) == code;
++            float[][] effects = IconFxTable.get(code);
++            // Never lay a second solar disk over the static condition during handover.
++            boolean solar = effects != null && effects[0] != null;
++            boolean fading = !solar && clean != 0 && fade != 0 && fadeImg != 0 && shown(app) == code;
++            if (solar && fade != 0) rv.setViewVisibility(fade, GONE);
+             if (fading) {
+                 rv.setImageViewResource(fadeImg, clean);
+                 rv.setViewVisibility(fade, VISIBLE);
+--- WeatherChange.java
++++ WeatherChange.java
+@@ -10,26 +10,14 @@
+ import android.util.Log;
+ import android.widget.RemoteViews;
+
+-import com.htc.widget.weatherclock.util.LocalStateResources;
+-
+ import org.json.JSONObject;
+
+-/**
+- * As on Sense: when the weather icon or the temperature on the 4x2 widget changes, the old one fades out over
+- * the new one (layouts from work/flipdown/build_weather_change.py). Setting "Animate weather changes", on by
+- * default.
+- *
+- * Called from WeatherBar.apply (BreezyWeather.setupHint) while the widget is drawn: if the stored weather
+- * differs from what was last drawn, the views being drawn get the overlay with the old icon / temperature,
+- * shown, and its single child re-shown, which plays its fade. Every widget drawn within CHANGE_MS of the change
+- * gets it. Afterwards one partial update hides the overlays again, so the host's replays of the cached
+- * setDisplayedChild only ever hit hidden views (as with the flip flaps).
+- */
++/** Fade the previous temperature and animate a single current icon on a weather change. */
+ final class WeatherChange {
+     private static final String TAG = "WeatherChange";
+     private static final String PROVIDER_4X2 = "com.htc.widget.weatherclock.WeatherClock4x2";
+     private static final String PREFS = "breezy", KEY = "animate_changes";
+-    private static final String ICON_FLIP = "action_bar_spinner", ICON_IMG = "action_menu_divider";
++    private static final String ICON_FLIP = "action_bar_spinner";
+     private static final String TEMP_FLIP = "action_menu_presenter", TEMP_TEXT = "split_action_bar";
+     /** The fade (anim/abc_slide_out_top) plus slack for the launcher to apply the update. */
+     private static final long FADE_MS = 650 + 350;
+@@ -93,14 +81,11 @@
+             }
+             String pkg = app.getPackageName();
+             android.content.res.Resources res = app.getResources();
++            // Animate the new icon in place. Compositing the previous bitmap
++            // over it would draw two disks when the weather changes between sunny states.
+             if (sOldCode >= 0) {
+-                int img = LocalStateResources.getConditionResourceId_Color(sOldCode);
+-                int flip = res.getIdentifier(ICON_FLIP, "id", pkg), inner = res.getIdentifier(ICON_IMG, "id", pkg);
+-                if (img != 0 && flip != 0 && inner != 0) {
+-                    rv.setImageViewResource(inner, img);
+-                    rv.setViewVisibility(flip, 0);
+-                    rv.setDisplayedChild(flip, 0);
+-                }
++                int holder = res.getIdentifier("image_layout", "id", pkg);
++                if (holder != 0) rv.setDisplayedChild(holder, 0);
+             }
+             if (sOldTemp != null) {
+                 int flip = res.getIdentifier(TEMP_FLIP, "id", pkg), inner = res.getIdentifier(TEMP_TEXT, "id", pkg);

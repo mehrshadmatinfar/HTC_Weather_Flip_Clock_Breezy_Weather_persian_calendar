@@ -13,7 +13,7 @@ fetch() {
 fetch apktool.jar https://github.com/iBotPeaches/Apktool/releases/download/v2.11.1/apktool_2.11.1.jar
 fetch android.jar https://raw.githubusercontent.com/Sable/android-platforms/master/android-35/android.jar
 fetch ecj.jar https://repo.maven.apache.org/maven2/org/eclipse/jdt/ecj/3.39.0/ecj-3.39.0.jar
-fetch r8.jar https://storage.googleapis.com/r8-releases/raw/8.3.37/r8.jar
+fetch r8-8.7.18.jar https://storage.googleapis.com/r8-releases/raw/8.7.18/r8.jar
 fetch kotlin.zip https://github.com/JetBrains/kotlin/releases/download/v2.1.21/kotlin-compiler-2.1.21.zip
 fetch bridge.zip https://codeload.github.com/BuksaPC/htc-honor-weather-flip-clock/zip/refs/tags/v1.2.13-breezy
 apk=HTC-WeatherClock-10.10.1059527-android36-v1.2.13-breezy.apk
@@ -31,7 +31,7 @@ mkdir -p classes dex stubs patch/res/{layout,values,xml} src generated
 unzip -q bridge.zip '*/source/breezybridge/*' -d src
 mv src/*/source/breezybridge src/bridge
 bridge=src/bridge/src/com/htc/widget/weatherclock/openmeteo
-# The Kotlin activity replaces this class and retains its static redirect entry point.
+# The Kotlin compatibility object retains only the static placement entry point.
 rm "$bridge/WeatherSettingsActivity.java"
 patch --fuzz=0 -d "$bridge" -p0 <../bridge.patch
 python3 ../branding.py
